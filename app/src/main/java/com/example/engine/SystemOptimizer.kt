@@ -1,0 +1,437 @@
+package com.example.engine
+
+import android.app.Activity
+import android.app.ActivityManager
+import android.app.AppOpsManager
+import android.app.NotificationManager
+import android.app.usage.StorageStatsManager
+import android.app.usage.UsageStatsManager
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.os.Process
+import android.os.StatFs
+import android.os.storage.StorageManager
+import android.provider.Settings
+import com.example.model.BackgroundAppInfo
+import com.example.model.BoostResult
+import com.example.model.CacheScanReport
+import com.example.model.GraphicsTier
+import com.example.model.PermissionStatus
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import java.io.File
+
+class SystemOptimizer(
+    private val context: Context,
+    private val telemetryMonitor: HardwareTelemetryMonitor,
+    private val gameDetector: GameDetector
+) {
+    private val activityManager =
+        context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+    private val notificationManager =
+        context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+
+    private var savedInterruptionFilter: Int? = null
+    private var savedBrightnessMode: Int? = null
+    private var savedBrightnessValue: Int? = null
+
+    fun checkPermissions(): PermissionStatus {
+        val hasUsage = hasUsageStatsPermission()
+        val hasDnd = notificationManager.isNotificationPolicyAccessGranted
+        val hasWriteSettings = Settings.System.canWrite(context)
+        val hasNotif = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) ==
+                PackageManager.PERMISSION_GRANTED
+        } else true
+        return PermissionStatus(
+            hasUsageAccess = hasUsage,
+            hasDndAccess = hasDnd,
+            hasWriteSettings = hasWriteSettings,
+            hasPostNotifications = hasNotif
+        )
+    }
+
+    fun hasUsageStatsPermission(): Boolean {
+        val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
+        val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            appOps.unsafeCheckOpNoThrow(
+                AppOpsManager.OPSTR_GET_USAGE_STATS,
+                Process.myUid(),
+                context.packageName
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            appOps.checkOpNoThrow(
+                AppOpsManager.OPSTR_GET_USAGE_STATS,
+                Process.myUid(),
+                context.packageName
+            )
+        }
+        return mode == AppOpsManager.MODE_ALLOWED
+    }
+
+    suspend fun getEligibleBackgroundApps(protectedPackages: Set<String>): List<BackgroundAppInfo> =
+        withContext(Dispatchers.IO) {
+            val pm = context.packageManager
+            val myPkg = context.packageName
+            val launchables = gameDetector.getAllLaunchableApps().associateBy { it.packageName }
+
+            if (hasUsageStatsPermission()) {
+                val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
+                val now = System.currentTimeMillis()
+                val windowStart = now - 6L * 60L * 60L * 1000L // last 6 hours
+                val stats = runCatching {
+                    usm?.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, windowStart, now)
+                }.getOrNull().orEmpty()
+
+                stats
+                    .filter {
+                        it.packageName != myPkg &&
+                            !protectedPackages.contains(it.packageName) &&
+                            it.lastTimeUsed > windowStart &&
+                            launchables.containsKey(it.packageName)
+                    }
+                    .sortedByDescending { it.lastTimeUsed }
+                    .distinctBy { it.packageName }
+                    .take(25)
+                    .map { stat ->
+                        val entry = launchables[stat.packageName]
+                        BackgroundAppInfo(
+                            packageName = stat.packageName,
+                            appName = entry?.displayName ?: stat.packageName,
+                            lastUsedTimestampMs = stat.lastTimeUsed,
+                            cacheBytes = queryAppCacheSizeBytes(stat.packageName),
+                            isGame = entry?.isDetectedGame ?: false
+                        )
+                    }
+            } else {
+                // Without Usage Access, list non-game installed launchable apps for user inspection
+                launchables.values
+                    .filter { !it.isDetectedGame && !protectedPackages.contains(it.packageName) }
+                    .take(20)
+                    .map { entry ->
+                        BackgroundAppInfo(
+                            packageName = entry.packageName,
+                            appName = entry.displayName,
+                            lastUsedTimestampMs = 0L,
+                            cacheBytes = null,
+                            isGame = false
+                        )
+                    }
+            }
+        }
+
+    suspend fun closeBackgroundApp(packageName: String): Long = withContext(Dispatchers.IO) {
+        val before = currentAvailRamMb()
+        runCatching { activityManager.killBackgroundProcesses(packageName) }
+        delay(150L)
+        val after = currentAvailRamMb()
+        (after - before).coerceAtLeast(0L)
+    }
+
+    suspend fun runBoost(
+        activity: Activity?,
+        tier: GraphicsTier,
+        targetHz: Int,
+        enableDnd: Boolean,
+        lockBrightness: Boolean,
+        protectedPackages: Set<String>
+    ): BoostResult = withContext(Dispatchers.IO) {
+        val summary = mutableListOf<String>()
+        val beforeAvailMb = currentAvailRamMb()
+
+        val candidates = getEligibleBackgroundApps(protectedPackages)
+            .filter { !it.isGame }
+
+        var trimmedCount = 0
+        for (app in candidates) {
+            runCatching {
+                activityManager.killBackgroundProcesses(app.packageName)
+                trimmedCount++
+            }
+        }
+        Runtime.getRuntime().gc()
+        delay(180L)
+
+        val afterAvailMb = currentAvailRamMb()
+        val freedMb = (afterAvailMb - beforeAvailMb).coerceAtLeast(0L)
+        summary.add(
+            if (freedMb > 0L) {
+                "Reclaimed $freedMb MB RAM across $trimmedCount background process requests"
+            } else {
+                "Sent memory trim to $trimmedCount eligible background apps (Android 14+ protects active cached services)"
+            }
+        )
+
+        // DND focus mode
+        var dndApplied = false
+        if (enableDnd) {
+            if (notificationManager.isNotificationPolicyAccessGranted) {
+                runCatching {
+                    if (savedInterruptionFilter == null) {
+                        savedInterruptionFilter = notificationManager.currentInterruptionFilter
+                    }
+                    notificationManager.setInterruptionFilter(
+                        NotificationManager.INTERRUPTION_FILTER_PRIORITY
+                    )
+                    dndApplied = true
+                    summary.add("Do Not Disturb (Priority Gaming Focus) enabled")
+                }
+            } else {
+                summary.add("DND skipped — grant Notification Policy Access to silence battle alerts")
+            }
+        }
+
+        // Brightness lock
+        var brightnessApplied = false
+        if (lockBrightness) {
+            if (Settings.System.canWrite(context)) {
+                runCatching {
+                    if (savedBrightnessMode == null) {
+                        savedBrightnessMode = Settings.System.getInt(
+                            context.contentResolver,
+                            Settings.System.SCREEN_BRIGHTNESS_MODE
+                        )
+                        savedBrightnessValue = Settings.System.getInt(
+                            context.contentResolver,
+                            Settings.System.SCREEN_BRIGHTNESS
+                        )
+                    }
+                    Settings.System.putInt(
+                        context.contentResolver,
+                        Settings.System.SCREEN_BRIGHTNESS_MODE,
+                        Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL
+                    )
+                    val target255 = ((tier.targetBrightnessPercent / 100f) * 255f).toInt()
+                        .coerceIn(20, 255)
+                    Settings.System.putInt(
+                        context.contentResolver,
+                        Settings.System.SCREEN_BRIGHTNESS,
+                        target255
+                    )
+                    brightnessApplied = true
+                    summary.add("Screen brightness locked to ${tier.targetBrightnessPercent}%")
+                }
+            } else {
+                summary.add("Brightness lock skipped — grant Modify System Settings permission")
+            }
+        }
+
+        // Display refresh rate (in-app window mode)
+        val appliedHz = withContext(Dispatchers.Main) {
+            telemetryMonitor.applyDisplayRefreshRate(activity, targetHz)
+        }
+        summary.add("Window refresh rate target set to ${appliedHz}Hz (Profile: ${tier.title})")
+
+        BoostResult(
+            timestampMs = System.currentTimeMillis(),
+            ramFreedMb = freedMb,
+            trimmedProcessCount = trimmedCount,
+            dndApplied = dndApplied,
+            brightnessApplied = brightnessApplied,
+            targetHzApplied = appliedHz,
+            summaryLines = summary
+        )
+    }
+
+    fun restorePreviousSettings(): Boolean {
+        var restored = false
+        savedInterruptionFilter?.let { prev ->
+            if (notificationManager.isNotificationPolicyAccessGranted) {
+                runCatching {
+                    notificationManager.setInterruptionFilter(prev)
+                    restored = true
+                }
+            }
+            savedInterruptionFilter = null
+        }
+        if (Settings.System.canWrite(context)) {
+            savedBrightnessMode?.let { mode ->
+                runCatching {
+                    Settings.System.putInt(
+                        context.contentResolver,
+                        Settings.System.SCREEN_BRIGHTNESS_MODE,
+                        mode
+                    )
+                    restored = true
+                }
+            }
+            savedBrightnessValue?.let { value ->
+                runCatching {
+                    Settings.System.putInt(
+                        context.contentResolver,
+                        Settings.System.SCREEN_BRIGHTNESS,
+                        value
+                    )
+                    restored = true
+                }
+            }
+        }
+        savedBrightnessMode = null
+        savedBrightnessValue = null
+        return restored
+    }
+
+    suspend fun scanCacheAndStorage(): CacheScanReport = withContext(Dispatchers.IO) {
+        val ownCache = dirSizeBytes(context.cacheDir) +
+            dirSizeBytes(context.codeCacheDir) +
+            (context.externalCacheDir?.let { dirSizeBytes(it) } ?: 0L)
+
+        val statFs = StatFs(Environment.getDataDirectory().path)
+        val totalBytes = statFs.totalBytes
+        val freeBytes = statFs.availableBytes
+
+        val apps = if (hasUsageStatsPermission() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            gameDetector.getAllLaunchableApps()
+                .take(30)
+                .mapNotNull { entry ->
+                    val cache = queryAppCacheSizeBytes(entry.packageName) ?: return@mapNotNull null
+                    if (cache <= 0L) return@mapNotNull null
+                    BackgroundAppInfo(
+                        packageName = entry.packageName,
+                        appName = entry.displayName,
+                        lastUsedTimestampMs = 0L,
+                        cacheBytes = cache,
+                        isGame = entry.isDetectedGame
+                    )
+                }
+                .sortedByDescending { it.cacheBytes ?: 0L }
+                .take(12)
+        } else {
+            emptyList()
+        }
+
+        CacheScanReport(
+            ownAppCacheBytes = ownCache,
+            internalTotalBytes = totalBytes,
+            internalFreeBytes = freeBytes,
+            appCacheInspectList = apps
+        )
+    }
+
+    suspend fun cleanSafeLocalCache(): Long = withContext(Dispatchers.IO) {
+        val before = dirSizeBytes(context.cacheDir) +
+            dirSizeBytes(context.codeCacheDir) +
+            (context.externalCacheDir?.let { dirSizeBytes(it) } ?: 0L)
+
+        deleteDirChildren(context.cacheDir)
+        deleteDirChildren(context.codeCacheDir)
+        context.externalCacheDir?.let { deleteDirChildren(it) }
+
+        val after = dirSizeBytes(context.cacheDir) +
+            dirSizeBytes(context.codeCacheDir) +
+            (context.externalCacheDir?.let { dirSizeBytes(it) } ?: 0L)
+
+        (before - after).coerceAtLeast(0L)
+    }
+
+    private fun queryAppCacheSizeBytes(packageName: String): Long? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return null
+        return runCatching {
+            val ssm = context.getSystemService(Context.STORAGE_STATS_SERVICE) as StorageStatsManager
+            val appInfo: ApplicationInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                context.packageManager.getApplicationInfo(
+                    packageName,
+                    PackageManager.ApplicationInfoFlags.of(0L)
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                context.packageManager.getApplicationInfo(packageName, 0)
+            }
+            val stats = ssm.queryStatsForPackage(
+                appInfo.storageUuid,
+                packageName,
+                Process.myUserHandle()
+            )
+            stats.cacheBytes
+        }.getOrNull()
+    }
+
+    private fun currentAvailRamMb(): Long {
+        val memInfo = ActivityManager.MemoryInfo()
+        activityManager.getMemoryInfo(memInfo)
+        return memInfo.availMem / (1024L * 1024L)
+    }
+
+    private fun dirSizeBytes(dir: File?): Long {
+        if (dir == null || !dir.exists()) return 0L
+        var sum = 0L
+        dir.listFiles()?.forEach { child ->
+            sum += if (child.isDirectory) dirSizeBytes(child) else child.length()
+        }
+        return sum
+    }
+
+    private fun deleteDirChildren(dir: File?) {
+        if (dir == null || !dir.exists()) return
+        dir.listFiles()?.forEach { child ->
+            if (child.isDirectory) {
+                deleteDirChildren(child)
+                child.delete()
+            } else {
+                child.delete()
+            }
+        }
+    }
+
+    // System Intent Builders (safe, zero-root)
+    fun launchGameIntent(packageName: String): Intent? =
+        context.packageManager.getLaunchIntentForPackage(packageName)?.apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+
+    fun openAppDetailsIntent(packageName: String): Intent =
+        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+            data = Uri.fromParts("package", packageName, null)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+
+    fun openUsageAccessIntent(): Intent =
+        Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+
+    fun openDndAccessIntent(): Intent =
+        Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+
+    fun openWriteSettingsIntent(): Intent =
+        Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS).apply {
+            data = Uri.fromParts("package", context.packageName, null)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+
+    fun openDisplaySettingsIntent(): Intent =
+        Intent(Settings.ACTION_DISPLAY_SETTINGS).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+
+    fun openBatterySaverSettingsIntent(): Intent =
+        Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+
+    fun openXiaomiGameTurboIntentOrFallback(): Intent {
+        val miuiIntent = Intent().apply {
+            setClassName(
+                "com.miui.securitycenter",
+                "com.miui.gamebooster.ui.GameBoosterMainActivity"
+            )
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        val canResolveMiui = context.packageManager.resolveActivity(miuiIntent, 0) != null
+        if (canResolveMiui) return miuiIntent
+
+        val secLaunch = context.packageManager.getLaunchIntentForPackage("com.miui.securitycenter")
+        if (secLaunch != null) return secLaunch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+        return openDisplaySettingsIntent()
+    }
+}

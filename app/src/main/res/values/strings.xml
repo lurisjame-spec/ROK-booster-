@@ -1,0 +1,13 @@
+<resources>
+    <string name="app_name">RoK Booster</string>
+    <string name="nav_command">Command</string>
+    <string name="nav_rok">RoK &amp; Battle</string>
+    <string name="nav_tools">Tools</string>
+    <string name="nav_games">Games</string>
+    <string name="boost_now">ONE-TAP BOOST</string>
+    <string name="boost_active">GAMING MODE ACTIVE</string>
+    <string name="rok_title">Rise of Kingdoms</string>
+    <string name="rok_package_global">com.lilithgame.roc.gp</string>
+    <string name="monitor_channel_name">Auto Game Mode Monitor</string>
+    <string name="monitor_channel_desc">Detects when tracked games launch to apply and restore performance profiles</string>
+</resources>
