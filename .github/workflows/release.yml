@@ -33,6 +33,8 @@ jobs:
   build-and-release:
     name: Auto Test, Build APK & GitHub Release
     runs-on: ubuntu-latest
+    env:
+      GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx3g -XX:+HeapDumpOnOutOfMemoryError"
 
     steps:
       - name: Checkout repository
@@ -44,16 +46,39 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Setup Android SDK & accept licenses
-        uses: android-actions/setup-android@v3
-
-      - name: Accept all Android SDK licenses (Android 16 / API 36)
+      - name: Accept Android SDK licenses (Android 16 / API 36)
         run: |
-          mkdir -p "$ANDROID_HOME/licenses"
-          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          if [ -z "$SDK_DIR" ]; then
+            SDK_DIR="/usr/local/lib/android/sdk"
+          fi
+          echo "Using Android SDK at: $SDK_DIR"
+          mkdir -p "$SDK_DIR/licenses"
+          printf "\n8933bad161af4178b1185d1a37fbf41ea5269c55\nd56f5187479451eabf01fb78af6dfcb131a6481e\n24333f8a63b6825ea9c5514f83c2829b004d1fee\n" > "$SDK_DIR/licenses/android-sdk-license"
+          printf "\n84831b9409646a918e30573bab4c9c91346d8abd\n504667f4c0de7af1a06de9f4b1727b84351f2910\n" > "$SDK_DIR/licenses/android-sdk-preview-license"
+          printf "\n33b6a2b64607f11b759f320ef9dff4ae5c47d97a\n" > "$SDK_DIR/licenses/google-gdk-license"
 
-      - name: Make gradlew executable
-        run: chmod +x ./gradlew
+          SDKMANAGER=""
+          for candidate in \
+            "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" \
+            "$SDK_DIR/cmdline-tools/bin/sdkmanager" \
+            "$(command -v sdkmanager || true)"; do
+            if [ -n "$candidate" ] && [ -x "$candidate" ]; then
+              SDKMANAGER="$candidate"
+              break
+            fi
+          done
+
+          if [ -n "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          fi
+
+      - name: Restore debug keystore and prepare gradlew
+        run: |
+          chmod +x ./gradlew
+          if [ ! -f debug.keystore ] && [ -f debug.keystore.base64 ]; then
+            base64 --decode debug.keystore.base64 > debug.keystore
+          fi
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -111,12 +136,17 @@ jobs:
             TAG="v1.0.0-beta.${{ github.run_number }}"
             IS_PRERELEASE="true"
           fi
+          TAG="${TAG//\//-}"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "is_prerelease=$IS_PRERELEASE" >> "$GITHUB_OUTPUT"
 
           mkdir -p release-dist
           APK_SRC=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
           AAB_SRC=$(find app/build/outputs/bundle/release -name "*.aab" | head -n 1)
+          if [ -z "$APK_SRC" ] || [ -z "$AAB_SRC" ]; then
+            echo "Missing release APK or AAB output"
+            exit 1
+          fi
           cp "$APK_SRC" "release-dist/RoK-Booster-${TAG}.apk"
           cp "$AAB_SRC" "release-dist/RoK-Booster-${TAG}.aab"
           ls -lh release-dist/
@@ -135,7 +165,7 @@ jobs:
           target_commitish: ${{ github.sha }}
           name: RoK Booster ${{ steps.release_meta.outputs.tag }} (Beta)
           prerelease: ${{ steps.release_meta.outputs.is_prerelease == 'true' }}
-          make_latest: 'true'
+          make_latest: ${{ steps.release_meta.outputs.is_prerelease == 'false' && 'true' || 'false' }}
           fail_on_unmatched_files: true
           generate_release_notes: true
           body: |

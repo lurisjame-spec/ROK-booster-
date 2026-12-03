@@ -62,7 +62,7 @@ class GameDetector(private val context: Context) {
                 val appInfo = info.activityInfo?.applicationInfo ?: return@mapNotNull null
                 val pkg = appInfo.packageName
                 if (pkg == myPkg) return@mapNotNull null
-                val label = info.loadLabel(pm)?.toString()?.takeIf { it.isNotBlank() } ?: pkg
+                val label = info.loadLabel(pm).toString().takeIf { it.isNotBlank() } ?: pkg
                 val isGameCategory = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     appInfo.category == ApplicationInfo.CATEGORY_GAME
                 } else {
