@@ -98,17 +98,17 @@ Built with **Jetpack Compose** and **Material Design 3** using a dark cyber gami
 
 ## GitHub Auto-Run Workflow & Release APK
 
-The repository includes `.github/workflows/release.yml` (**Auto Build & Release APK**):
+The repository includes `.github/workflows/release.yml` (**Build & Release Android APK**) and `.github/workflows/pr-check.yml` (**Android PR Check**):
 
 - **Automatic Triggers:**
-  - Every push to `main` or `master` (publishes a `v1.0.0-beta.<run_number>` Beta pre-release)
+  - Every push to any branch (publishes a `v1.0.0-beta.<run_number>` release on GitHub)
   - Every `v*` tag push (e.g., `v1.0.0-beta`)
-  - Pull requests to `main` or `master` (runs tests & verifies APK/AAB build)
-  - Manual trigger via **Actions -> Auto Build & Release APK -> Run workflow**
+  - Pull requests (runs `ExampleUnitTest` & verifies `assembleDebug` APK build)
+  - Manual trigger via **Actions -> Build & Release Android APK -> Run workflow**
 - **Pipeline Steps:**
-  1. Sets up JDK 17 and Gradle.
-  2. Runs unit tests (`./gradlew :app:testDebugUnitTest --tests "com.example.ExampleUnitTest"`).
-  3. Builds signed `RoK-Booster-<tag>.apk` and `RoK-Booster-<tag>.aab`.
-  4. Uploads build artifacts and publishes a GitHub Release with the APK & AAB attached.
+  1. Sets up JDK 21, Android 36 SDK (`platforms;android-36`, `build-tools;36.0.0`), and Gradle 9.3.1.
+  2. Decodes or generates `debug.keystore` and runs unit tests (`gradle :app:testDebugUnitTest --tests "com.example.ExampleUnitTest"`).
+  3. Builds signed `RoK-Booster-<tag>-release.apk`, `RoK-Booster-<tag>-release.aab`, and SHA-256 checksums.
+  4. Uploads workflow artifacts (`RoK-Booster-packages`) and publishes a visible GitHub Release with the APK & AAB attached.
 - **Optional Production Signing Secrets:**
   Add `KEYSTORE_BASE64`, `STORE_PASSWORD`, and `KEY_PASSWORD` (key alias `upload`) in **GitHub Repository Settings -> Secrets and variables -> Actions**. If omitted, the workflow automatically generates a temporary CI signing key so Beta APK builds still complete.

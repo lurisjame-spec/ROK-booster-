@@ -32,8 +32,8 @@ jobs:
           fi
           if [ -n "$SDKMANAGER" ]; then
             yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
-            "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0"
-            "$SDKMANAGER" "platforms;android-36.1" || true
+            yes | "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0"
+            yes | "$SDKMANAGER" "platforms;android-36.1" || true
           fi
 
       - name: Set up Gradle 9.3.1
