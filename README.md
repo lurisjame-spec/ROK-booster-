@@ -1,7 +1,7 @@
 # RoK Booster — All-in-One Android Game Booster (Beta Version)
 
 **Developer By Monster 💩**  
-**Version:** `1.0.0-beta` • **Package ID:** `com.aistudio.rokbooster.kxzmpq` • **Targets:** Android 14, 15 & 16 (Min SDK 24 / Target SDK 36)
+**Version:** `1.0.0-beta` • **Targets:** Android 14, 15 & 16 (Min SDK 24 / Target SDK 36)
 
 **RoK Booster** is a futuristic dark cyber gaming performance utility engineered primarily for **Rise of Kingdoms (RoK)** while supporting other Android strategy and action games—without requiring Root access.
 
