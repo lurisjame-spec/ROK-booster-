@@ -2,6 +2,9 @@ package com.example.ui.screens
 
 import android.app.Activity
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,16 +23,18 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DisplaySettings
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Storage
-import androidx.compose.material.icons.rounded.Thermostat
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
@@ -39,28 +44,37 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.R
 import com.example.model.BackgroundAppInfo
+import com.example.model.BattlePreset
 import com.example.model.GraphicsTier
+import com.example.model.RokPlayMode
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.TacticalCard
-import com.example.ui.components.TelemetrySparklineChart
-import com.example.ui.components.TransparencyNoticeCard
-import com.example.ui.components.VitalMetricTile
 import com.example.ui.theme.AmberWarm
 import com.example.ui.theme.CrimsonAlert
+import com.example.ui.theme.ElectricPurple
 import com.example.ui.theme.EmeraldOptimal
 import com.example.ui.theme.ImperialGold
+import com.example.ui.theme.NeonBlue
 import com.example.ui.theme.ObsidianBorder
 import com.example.ui.theme.TacticalCyan
 import com.example.viewmodel.BoosterUiState
@@ -68,11 +82,14 @@ import com.example.viewmodel.formatBytes
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ToolsMonitorScreen(
+fun BoosterScreen(
     uiState: BoosterUiState,
+    onSelectPlayMode: (RokPlayMode) -> Unit,
+    onSelectTier: (GraphicsTier) -> Unit,
     onApplyRefreshRate: (Activity?, Int) -> Unit,
     onOpenDisplaySettings: () -> Unit,
-    onSelectGraphicsTier: (GraphicsTier) -> Unit,
+    onSelectBattlePreset: (BattlePreset) -> Unit,
+    onActivateBattleMode: (Activity?, BattlePreset) -> Unit,
     onCloseBackgroundApp: (BackgroundAppInfo) -> Unit,
     onOpenAppDetails: (String) -> Unit,
     onOpenUsageAccess: () -> Unit,
@@ -83,9 +100,16 @@ fun ToolsMonitorScreen(
 ) {
     val context = LocalContext.current
     val activity = context as? Activity
+    val config = uiState.rokConfig
     val telemetry = uiState.telemetry
     val cache = uiState.cacheReport
-    val currentTier = uiState.rokConfig.currentTier()
+    val currentTier = config.currentTier()
+    val selectedPreset = config.activeBattlePreset
+    val uniqueRates = uiState.displayModes
+        .map { it.refreshRateHz }
+        .distinct()
+        .sorted()
+        .ifEmpty { listOf(60, 90, 120) }
 
     Box(modifier = modifier.fillMaxSize()) {
         LazyColumn(
@@ -96,119 +120,241 @@ fun ToolsMonitorScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // 1. FPS, CPU & Temperature Monitor
+            // Battle Mode Banner
             item {
-                TacticalCard(borderColor = TacticalCyan.copy(alpha = 0.4f)) {
-                    SectionHeader(
-                        title = "FPS & Thermal Monitor",
-                        subtitle = "Real-time hardware sensors & frame pacing",
-                        icon = Icons.Rounded.Speed,
-                        accentColor = TacticalCyan
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(142.dp)
+                        .clip(MaterialTheme.shapes.large)
+                ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.img_battle_mode_1796308947380),
+                        contentDescription = "Battle Mode tactical header",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
                     )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(
+                                        MaterialTheme.colorScheme.background.copy(alpha = 0.25f),
+                                        MaterialTheme.colorScheme.background.copy(alpha = 0.94f)
+                                    )
+                                )
+                            )
+                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.Bottom
                     ) {
-                        VitalMetricTile(
-                            label = "Render FPS",
-                            value = "${telemetry.renderFps} FPS",
-                            subValue = "Jank frames: ${telemetry.jankCount}",
-                            icon = Icons.Rounded.Speed,
-                            accentColor = EmeraldOptimal,
-                            modifier = Modifier.weight(1f)
-                        )
-                        VitalMetricTile(
-                            label = "Device Thermal",
-                            value = telemetry.thermalStatusLabel,
-                            subValue = telemetry.thermalHeadroom?.let {
-                                String.format("Headroom: %.2f", it)
-                            } ?: String.format("Battery: %.1f°C", telemetry.batteryTempC),
-                            icon = Icons.Rounded.Thermostat,
-                            accentColor = if (telemetry.batteryTempC >= 41f) CrimsonAlert else AmberWarm,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(10.dp))
-                    TelemetrySparklineChart(
-                        values = uiState.fpsHistory,
-                        minValue = 0f,
-                        maxValue = telemetry.maxSupportedHz.coerceAtLeast(60).toFloat(),
-                        lineColor = EmeraldOptimal,
-                        label = "Live Frame Pacing (Choreographer)",
-                        currentReading = "${telemetry.renderFps} FPS (${String.format("%.1f", telemetry.frameTimeMs)} ms)"
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    TelemetrySparklineChart(
-                        values = uiState.tempHistory,
-                        minValue = 20f,
-                        maxValue = 50f,
-                        lineColor = AmberWarm,
-                        label = "Battery Temperature History",
-                        currentReading = String.format("%.1f °C", telemetry.batteryTempC)
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    TelemetrySparklineChart(
-                        values = uiState.ramHistory,
-                        minValue = 0f,
-                        maxValue = 100f,
-                        lineColor = TacticalCyan,
-                        label = "RAM Utilization History",
-                        currentReading = "${telemetry.ramUsedMb} / ${telemetry.ramTotalMb} MB (${telemetry.ramUsagePercent}%)"
-                    )
-
-                    if (telemetry.cpuCoreFreqsMhz.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(10.dp))
                         Text(
-                            text = "Live CPU Core Clocks (MHz • ${telemetry.cpuSourceLabel})",
-                            style = MaterialTheme.typography.titleSmall,
+                            text = "PERFORMANCE & BATTLE SUITE",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = TacticalCyan
+                        )
+                        Text(
+                            text = "Optimization & RoK Tuning",
+                            style = MaterialTheme.typography.headlineMedium,
                             color = MaterialTheme.colorScheme.onSurface
                         )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                    }
+                }
+            }
+
+            // 1. RoK Battle Mode & Normal/Battle Switcher
+            item {
+                TacticalCard(glowAccent = ElectricPurple) {
+                    SectionHeader(
+                        title = "RoK Profile & Battle Mode",
+                        subtitle = "Dedicated tuning for Normal Gameplay & Mass Battles",
+                        icon = Icons.Rounded.LocalFireDepartment,
+                        accentColor = ImperialGold
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                        RokPlayMode.entries.forEachIndexed { idx, mode ->
+                            SegmentedButton(
+                                selected = config.activePlayMode == mode,
+                                onClick = { onSelectPlayMode(mode) },
+                                shape = SegmentedButtonDefaults.itemShape(idx, RokPlayMode.entries.size),
+                                modifier = Modifier.testTag("rok_mode_${mode.name.lowercase()}")
+                            ) {
+                                Text(mode.title, style = MaterialTheme.typography.labelLarge)
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    BattlePreset.entries.forEach { preset ->
+                        val selected = selectedPreset == preset
+                        Surface(
+                            shape = MaterialTheme.shapes.small,
+                            color = if (selected) {
+                                ElectricPurple.copy(alpha = 0.16f)
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                            },
+                            border = BorderStroke(
+                                if (selected) 1.5.dp else 1.dp,
+                                if (selected) ElectricPurple else ObsidianBorder
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 4.dp)
+                                .clickable { onSelectBattlePreset(preset) }
+                                .testTag("battle_preset_${preset.name.lowercase()}")
                         ) {
-                            telemetry.cpuCoreFreqsMhz.forEachIndexed { idx, mhz ->
-                                Surface(
-                                    shape = RoundedCornerShape(6.dp),
-                                    color = MaterialTheme.colorScheme.surfaceVariant
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        text = "C$idx: ${mhz}MHz",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = TacticalCyan,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                        text = preset.title,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = if (selected) TacticalCyan else MaterialTheme.colorScheme.onSurface
                                     )
+                                    Text(
+                                        text = "${preset.recommendedHz}Hz • <${preset.thermalAlertC.toInt()}°C",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = ImperialGold
+                                    )
+                                }
+                                Text(
+                                    text = preset.description,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                if (selected) {
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    preset.tacticalNotes.forEach { note ->
+                                        Row(
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            modifier = Modifier.padding(vertical = 2.dp)
+                                        ) {
+                                            Icon(
+                                                Icons.Rounded.CheckCircle,
+                                                contentDescription = null,
+                                                tint = EmeraldOptimal,
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                            Text(
+                                                text = note,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurface
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
 
                     Spacer(modifier = Modifier.height(10.dp))
-                    TransparencyNoticeCard(
-                        title = "Telemetry Accuracy Note",
-                        body = "FPS measures live Choreographer frame pacing. On non-root Android 14–16, reading external full-screen game FPS or locked /proc/stat CPU requires Shizuku/ADB or Xiaomi Game Turbo's native overlay."
-                    )
+                    Button(
+                        onClick = { onActivateBattleMode(activity, selectedPreset) },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = ElectricPurple,
+                            contentColor = MaterialTheme.colorScheme.onSurface
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("activate_battle_mode_button")
+                    ) {
+                        Icon(Icons.Rounded.Bolt, contentDescription = null)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Activate ${selectedPreset.title}",
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
+                        )
+                    }
                 }
             }
 
-            // 2. Refresh Rate Booster
+            // 2. Graphics Booster & RoK Recommended In-Game Settings
             item {
-                TacticalCard(borderColor = ImperialGold.copy(alpha = 0.35f)) {
+                TacticalCard(glowAccent = NeonBlue) {
+                    SectionHeader(
+                        title = "Graphics Booster",
+                        subtitle = "Active: ${currentTier.title}",
+                        icon = Icons.Rounded.GraphicEq,
+                        accentColor = NeonBlue
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        GraphicsTier.entries.forEach { tier ->
+                            val selected = currentTier == tier
+                            FilterChip(
+                                selected = selected,
+                                onClick = { onSelectTier(tier) },
+                                label = {
+                                    Text(
+                                        text = when (tier) {
+                                            GraphicsTier.LOW -> "Low"
+                                            GraphicsTier.BALANCED -> "Balanced"
+                                            GraphicsTier.HIGH -> "High"
+                                            GraphicsTier.ULTRA -> "Ultra"
+                                        },
+                                        style = MaterialTheme.typography.labelLarge
+                                    )
+                                },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = TacticalCyan.copy(alpha = 0.22f),
+                                    selectedLabelColor = TacticalCyan
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("graphics_tier_card_${tier.name.lowercase()}")
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = currentTier.subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Surface(
+                        shape = MaterialTheme.shapes.small,
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Icon(Icons.Rounded.Shield, contentDescription = null, tint = ImperialGold, modifier = Modifier.size(16.dp))
+                                Text("Recommended RoK In-Game Settings", style = MaterialTheme.typography.titleSmall, color = ImperialGold)
+                            }
+                            Text("• Frame Rate: ${currentTier.rokFrameRate}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
+                            Text("• Quality: ${currentTier.rokQuality} • Simple Display: ${currentTier.rokSimpleDisplay}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
+                            Text("• Battle Particles: ${currentTier.rokParticles}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
+                        }
+                    }
+                }
+            }
+
+            // 3. Refresh Rate Booster
+            item {
+                TacticalCard(glowAccent = TacticalCyan) {
                     SectionHeader(
                         title = "Refresh Rate Booster",
-                        subtitle = "Active: ${telemetry.currentDisplayHz}Hz • Max Hardware: ${telemetry.maxSupportedHz}Hz",
+                        subtitle = "Active: ${telemetry.currentDisplayHz}Hz • Max: ${telemetry.maxSupportedHz}Hz",
                         icon = Icons.Rounded.DisplaySettings,
-                        accentColor = ImperialGold
+                        accentColor = TacticalCyan
                     )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    val uniqueRates = uiState.displayModes
-                        .map { it.refreshRateHz }
-                        .distinct()
-                        .sorted()
-                        .ifEmpty { listOf(60) }
-
+                    Spacer(modifier = Modifier.height(10.dp))
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -219,49 +365,16 @@ fun ToolsMonitorScreen(
                                 selected = isCurrent,
                                 onClick = { onApplyRefreshRate(activity, hz) },
                                 label = {
-                                    Text(
-                                        text = if (hz == telemetry.maxSupportedHz) "${hz}Hz (Max)" else "${hz}Hz",
-                                        style = MaterialTheme.typography.labelLarge
-                                    )
+                                    Text(if (hz == telemetry.maxSupportedHz) "${hz}Hz (Max)" else "${hz}Hz")
                                 },
                                 colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = ImperialGold.copy(alpha = 0.22f),
-                                    selectedLabelColor = ImperialGold
+                                    selectedContainerColor = TacticalCyan.copy(alpha = 0.22f),
+                                    selectedLabelColor = TacticalCyan
                                 ),
                                 modifier = Modifier.testTag("refresh_rate_chip_$hz")
                             )
                         }
                     }
-
-                    if (uiState.displayModes.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Text(
-                            text = "Detected Display Modes (${uiState.displayModes.size})",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        uiState.displayModes.take(5).forEach { mode ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 3.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(
-                                    text = "${mode.width} × ${mode.height}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Text(
-                                    text = "${String.format("%.2f", mode.rawRefreshRate)} Hz" +
-                                        if (mode.isCurrent) " (Active)" else "",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = if (mode.isCurrent) EmeraldOptimal else MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-                        }
-                    }
-
                     Spacer(modifier = Modifier.height(10.dp))
                     OutlinedButton(
                         onClick = onOpenDisplaySettings,
@@ -271,63 +384,7 @@ fun ToolsMonitorScreen(
                     ) {
                         Icon(Icons.Rounded.Settings, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Open System Display Refresh Settings")
-                    }
-                }
-            }
-
-            // 3. Graphics Booster Profiles
-            item {
-                TacticalCard {
-                    SectionHeader(
-                        title = "Graphics Booster Profile",
-                        subtitle = "Active: ${currentTier.title}",
-                        icon = Icons.Rounded.GraphicEq,
-                        accentColor = TacticalCyan
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    GraphicsTier.entries.forEach { tier ->
-                        val selected = currentTier == tier
-                        Surface(
-                            shape = MaterialTheme.shapes.small,
-                            color = if (selected) {
-                                TacticalCyan.copy(alpha = 0.14f)
-                            } else {
-                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-                            },
-                            border = BorderStroke(
-                                width = if (selected) 1.5.dp else 1.dp,
-                                color = if (selected) TacticalCyan else ObsidianBorder
-                            ),
-                            onClick = { onSelectGraphicsTier(tier) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 4.dp)
-                                .testTag("graphics_tier_card_${tier.name.lowercase()}")
-                        ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Text(
-                                        text = tier.title,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        color = if (selected) TacticalCyan else MaterialTheme.colorScheme.onSurface
-                                    )
-                                    Text(
-                                        text = "RoK: ${tier.rokFrameRate}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = ImperialGold
-                                    )
-                                }
-                                Text(
-                                    text = tier.subtitle,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
+                        Text("System Display Refresh Settings")
                     }
                 }
             }
@@ -339,13 +396,13 @@ fun ToolsMonitorScreen(
                         title = "RAM Booster",
                         subtitle = "${telemetry.ramAvailMb} MB free of ${telemetry.ramTotalMb} MB",
                         icon = Icons.Rounded.Memory,
-                        accentColor = TacticalCyan,
+                        accentColor = NeonBlue,
                         trailing = {
                             TextButton(
                                 onClick = onRefreshApps,
                                 modifier = Modifier.testTag("refresh_bg_apps_button")
                             ) {
-                                Icon(Icons.Rounded.Refresh, contentDescription = "Refresh apps", modifier = Modifier.size(16.dp))
+                                Icon(Icons.Rounded.Refresh, contentDescription = "Scan", modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text("Scan")
                             }
@@ -360,7 +417,6 @@ fun ToolsMonitorScreen(
                             .fillMaxWidth()
                             .height(8.dp)
                     )
-
                     if (!uiState.permissions.hasUsageAccess) {
                         Spacer(modifier = Modifier.height(10.dp))
                         OutlinedButton(
@@ -371,11 +427,10 @@ fun ToolsMonitorScreen(
                                 .fillMaxWidth()
                                 .testTag("ram_grant_usage_button")
                         ) {
-                            Text("Grant Usage Access to Rank Active Background Apps")
+                            Text("Grant Usage Access to Rank Background Apps")
                         }
                     }
-
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
                     if (uiState.backgroundApps.isEmpty()) {
                         Text(
                             text = "No eligible background apps detected right now.",
@@ -383,7 +438,7 @@ fun ToolsMonitorScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     } else {
-                        uiState.backgroundApps.take(8).forEachIndexed { idx, app ->
+                        uiState.backgroundApps.take(7).forEachIndexed { idx, app ->
                             if (idx > 0) HorizontalDivider(color = ObsidianBorder.copy(alpha = 0.5f))
                             Row(
                                 modifier = Modifier
@@ -412,15 +467,15 @@ fun ToolsMonitorScreen(
                                     OutlinedButton(
                                         onClick = { onCloseBackgroundApp(app) },
                                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                        modifier = Modifier.testTag("close_bg_${idx}")
+                                        modifier = Modifier.testTag("close_bg_$idx")
                                     ) {
-                                        Icon(Icons.Rounded.Close, contentDescription = "Trim", modifier = Modifier.size(14.dp))
+                                        Icon(Icons.Rounded.Close, contentDescription = null, modifier = Modifier.size(14.dp))
                                         Spacer(modifier = Modifier.width(4.dp))
                                         Text("Trim", style = MaterialTheme.typography.labelSmall)
                                     }
                                     TextButton(
                                         onClick = { onOpenAppDetails(app.packageName) },
-                                        modifier = Modifier.testTag("app_info_bg_${idx}")
+                                        modifier = Modifier.testTag("app_info_bg_$idx")
                                     ) {
                                         Text("Stop", style = MaterialTheme.typography.labelSmall)
                                     }
@@ -431,36 +486,33 @@ fun ToolsMonitorScreen(
                 }
             }
 
-            // 5. Cache Cleaner & Safe Storage
+            // 5. Safe Cache Cleaner
             item {
                 TacticalCard(borderColor = EmeraldOptimal.copy(alpha = 0.35f)) {
                     SectionHeader(
                         title = "Safe Cache Cleaner",
-                        subtitle = "Never touches game accounts, OBBs, or saved progress",
+                        subtitle = "Game accounts, OBBs & saves are never touched",
                         icon = Icons.Rounded.CleaningServices,
                         accentColor = EmeraldOptimal,
                         trailing = {
                             TextButton(
                                 onClick = onRescanCache,
                                 modifier = Modifier.testTag("rescan_cache_button")
-                            ) {
-                                Text("Scan")
-                            }
+                            ) { Text("Scan") }
                         }
                     )
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
                     val usedStorage = (cache.internalTotalBytes - cache.internalFreeBytes).coerceAtLeast(0L)
-                    val storageRatio = if (cache.internalTotalBytes > 0L) {
+                    val ratio = if (cache.internalTotalBytes > 0L) {
                         (usedStorage.toFloat() / cache.internalTotalBytes.toFloat()).coerceIn(0f, 1f)
                     } else 0f
-
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Icon(Icons.Rounded.Storage, contentDescription = null, tint = EmeraldOptimal, modifier = Modifier.size(16.dp))
-                            Text("Internal Storage Free", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Free Storage", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Text(
                             text = "${formatBytes(cache.internalFreeBytes)} / ${formatBytes(cache.internalTotalBytes)}",
@@ -470,30 +522,22 @@ fun ToolsMonitorScreen(
                     }
                     Spacer(modifier = Modifier.height(6.dp))
                     LinearProgressIndicator(
-                        progress = { storageRatio },
+                        progress = { ratio },
                         color = EmeraldOptimal,
                         trackColor = MaterialTheme.colorScheme.surfaceVariant,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(6.dp)
                     )
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column {
-                            Text(
-                                text = "App Temporary Cache",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = "Reclaimable safely: ${formatBytes(cache.ownAppCacheBytes)}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = EmeraldOptimal
-                            )
+                            Text("Reclaimable Temp Cache", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+                            Text(formatBytes(cache.ownAppCacheBytes), style = MaterialTheme.typography.labelMedium, color = EmeraldOptimal)
                         }
                         Button(
                             onClick = onCleanSafeCache,
@@ -509,14 +553,8 @@ fun ToolsMonitorScreen(
                     }
 
                     if (cache.appCacheInspectList.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Text(
-                            text = "Top App Caches (Tap to Clear in Android Settings)",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        cache.appCacheInspectList.take(6).forEachIndexed { idx, app ->
+                        Spacer(modifier = Modifier.height(10.dp))
+                        cache.appCacheInspectList.take(5).forEachIndexed { idx, app ->
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -535,7 +573,7 @@ fun ToolsMonitorScreen(
                                 Text(
                                     text = formatBytes(app.cacheBytes ?: 0L),
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = ImperialGold,
+                                    color = TacticalCyan,
                                     modifier = Modifier.padding(horizontal = 8.dp)
                                 )
                                 OutlinedButton(
@@ -547,13 +585,6 @@ fun ToolsMonitorScreen(
                                 }
                             }
                         }
-                    } else {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = "Android 14–16 protects other apps' private cache folders. Grant Usage Access above to inspect exact cache sizes per game and jump straight to each app's Storage screen.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
                     }
                 }
             }

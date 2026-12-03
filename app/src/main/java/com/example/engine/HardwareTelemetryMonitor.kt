@@ -143,6 +143,7 @@ class HardwareTelemetryMonitor(private val context: Context) {
 
         val (cpuPct, cpuSource) = readRealCpuLoad()
         val coreFreqs = readCpuCoreFrequenciesMhz()
+        val (cpuTemp, cpuTempSrc) = readRealCpuTemperature()
 
         val displayModes = getSupportedDisplayModes()
         val currentHz = displayModes.firstOrNull { it.isCurrent }?.refreshRateHz
@@ -168,6 +169,8 @@ class HardwareTelemetryMonitor(private val context: Context) {
             cpuUsagePercent = cpuPct,
             cpuSourceLabel = cpuSource,
             cpuCoreFreqsMhz = coreFreqs,
+            cpuTempC = cpuTemp,
+            cpuTempSource = cpuTempSrc,
             batteryTempC = batteryTempC,
             batteryLevel = batteryPct,
             isCharging = isCharging,
@@ -248,6 +251,35 @@ class HardwareTelemetryMonitor(private val context: Context) {
         val file = File(path)
         if (file.canRead()) file.readText().trim().toLongOrNull() else null
     }.getOrNull()
+
+    private fun readRealCpuTemperature(): Pair<Float?, String> {
+        // Attempt reading Android sysfs thermal zones (accessible on some devices; restricted by SELinux on others)
+        for (zone in 0..18) {
+            val typeFile = File("/sys/class/thermal/thermal_zone$zone/type")
+            val tempFile = File("/sys/class/thermal/thermal_zone$zone/temp")
+            val result = runCatching {
+                if (tempFile.canRead()) {
+                    val zoneType = if (typeFile.canRead()) typeFile.readText().trim().lowercase() else ""
+                    val isCpuZone = zoneType.contains("cpu") ||
+                        zoneType.contains("soc") ||
+                        zoneType.contains("tsens") ||
+                        zoneType.contains("ap") ||
+                        zoneType.isEmpty()
+                    if (isCpuZone) {
+                        val raw = tempFile.readText().trim().toFloatOrNull()
+                        if (raw != null && raw > 0f) {
+                            val celsius = if (raw > 1000f) raw / 1000f else if (raw > 150f) raw / 10f else raw
+                            if (celsius in 15f..110f) {
+                                celsius to (zoneType.ifBlank { "thermal_zone$zone" })
+                            } else null
+                        } else null
+                    } else null
+                } else null
+            }.getOrNull()
+            if (result != null) return result
+        }
+        return null to "SELinux Restricted (Using Battery/Thermal API)"
+    }
 
     fun getSupportedDisplayModes(): List<DisplayModeInfo> {
         val display: Display = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {

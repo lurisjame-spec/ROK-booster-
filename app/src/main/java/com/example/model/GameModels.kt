@@ -171,6 +171,8 @@ data class HardwareTelemetry(
     val cpuUsagePercent: Int? = null,
     val cpuSourceLabel: String = "Reading...",
     val cpuCoreFreqsMhz: List<Int> = emptyList(),
+    val cpuTempC: Float? = null,
+    val cpuTempSource: String = "Thermal Sensor",
     val batteryTempC: Float = 0f,
     val batteryLevel: Int = 0,
     val isCharging: Boolean = false,

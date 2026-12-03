@@ -1,27 +1,38 @@
-name: Release Android App
+name: Auto Build & Release APK
 
 on:
   push:
+    branches:
+      - main
+      - master
     tags:
       - 'v*'
+  pull_request:
+    branches:
+      - main
+      - master
   workflow_dispatch:
     inputs:
       tag_name:
-        description: 'Release tag (e.g. v1.0.0). Leave blank to auto-generate.'
+        description: 'Release tag (e.g. v1.0.0-beta). Leave blank to auto-generate.'
         required: false
         default: ''
       prerelease:
-        description: 'Mark as pre-release'
+        description: 'Mark as Beta pre-release'
         type: boolean
         required: false
-        default: false
+        default: true
 
 permissions:
   contents: write
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-and-release:
-    name: Build & Publish GitHub Release
+    name: Auto Test, Build APK & GitHub Release
     runs-on: ubuntu-latest
 
     steps:
@@ -57,7 +68,7 @@ jobs:
             echo "KEY_PASSWORD=$SECRET_KEY_PASSWORD" >> "$GITHUB_ENV"
             echo "signing_mode=Configured GitHub Release Keystore" >> "$GITHUB_OUTPUT"
           else
-            FALLBACK_PASS="rokbooster-ci-signing"
+            FALLBACK_PASS="rokbooster-beta-signing"
             keytool -genkeypair -noprompt \
               -keystore "$KEYSTORE_FILE" \
               -alias upload \
@@ -66,56 +77,67 @@ jobs:
               -validity 10000 \
               -storepass "$FALLBACK_PASS" \
               -keypass "$FALLBACK_PASS" \
-              -dname "CN=RoK Booster CI, OU=Mobile, O=RoK Booster, L=San Francisco, ST=CA, C=US"
+              -dname "CN=Monster, OU=RoK Booster Beta, O=Monster Dev, L=San Francisco, ST=CA, C=US"
             echo "STORE_PASSWORD=$FALLBACK_PASS" >> "$GITHUB_ENV"
             echo "KEY_PASSWORD=$FALLBACK_PASS" >> "$GITHUB_ENV"
-            echo "signing_mode=Ephemeral CI Signing Key (add KEYSTORE_BASE64, STORE_PASSWORD, KEY_PASSWORD secrets for Play Store)" >> "$GITHUB_OUTPUT"
+            echo "signing_mode=Ephemeral CI Beta Key (add KEYSTORE_BASE64, STORE_PASSWORD, KEY_PASSWORD secrets for production)" >> "$GITHUB_OUTPUT"
           fi
           echo "KEYSTORE_PATH=$KEYSTORE_FILE" >> "$GITHUB_ENV"
 
       - name: Build Release APK and App Bundle (AAB)
         run: ./gradlew :app:assembleRelease :app:bundleRelease
 
-      - name: Determine release tag
+      - name: Determine release tag and prepare APK filename
         id: release_meta
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            INPUT_TAG="${{ github.event.inputs.tag_name }}"
-            if [ -n "$INPUT_TAG" ]; then
-              TAG="$INPUT_TAG"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ -n "${{ github.event.inputs.tag_name }}" ]; then
+            TAG="${{ github.event.inputs.tag_name }}"
+            IS_PRERELEASE="${{ github.event.inputs.prerelease }}"
+          elif [ "${{ github.ref_type }}" = "tag" ]; then
+            TAG="${{ github.ref_name }}"
+            if [[ "$TAG" == *"beta"* || "$TAG" == *"alpha"* ]]; then
+              IS_PRERELEASE="true"
             else
-              TAG="v1.0.${{ github.run_number }}"
+              IS_PRERELEASE="false"
             fi
           else
-            TAG="${{ github.ref_name }}"
+            TAG="v1.0.0-beta.${{ github.run_number }}"
+            IS_PRERELEASE="true"
           fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "is_prerelease=$IS_PRERELEASE" >> "$GITHUB_OUTPUT"
 
-      - name: Upload build artifacts
+          mkdir -p release-dist
+          APK_SRC=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          AAB_SRC=$(find app/build/outputs/bundle/release -name "*.aab" | head -n 1)
+          cp "$APK_SRC" "release-dist/RoK-Booster-${TAG}.apk"
+          cp "$AAB_SRC" "release-dist/RoK-Booster-${TAG}.aab"
+
+      - name: Upload APK & AAB workflow artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: rok-booster-release-${{ steps.release_meta.outputs.tag }}
-          path: |
-            app/build/outputs/apk/release/*.apk
-            app/build/outputs/bundle/release/*.aab
+          name: RoK-Booster-${{ steps.release_meta.outputs.tag }}
+          path: release-dist/*
 
-      - name: Create GitHub Release
+      - name: Publish GitHub Release APK
+        if: github.event_name != 'pull_request'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.release_meta.outputs.tag }}
-          name: RoK Booster ${{ steps.release_meta.outputs.tag }}
-          prerelease: ${{ github.event.inputs.prerelease == 'true' }}
+          name: RoK Booster ${{ steps.release_meta.outputs.tag }} (Beta)
+          prerelease: ${{ steps.release_meta.outputs.is_prerelease == 'true' }}
           generate_release_notes: true
           body: |
-            ## RoK Booster ${{ steps.release_meta.outputs.tag }}
+            ## RoK Booster ${{ steps.release_meta.outputs.tag }} (Beta Version)
+            **Developer By Monster 💩**
 
-            All-in-One Game Booster for Android 14–16 & Rise of Kingdoms.
+            All-in-One Android Game Booster optimized for **Rise of Kingdoms**, Battle Mode, real-time telemetry, and Xiaomi HyperOS.
 
-            ### Artifacts
-            - **APK**: Direct install package (`app-release.apk`)
-            - **AAB**: Google Play App Bundle (`app-release.aab`)
+            ### Downloads
+            - `RoK-Booster-${{ steps.release_meta.outputs.tag }}.apk` — Direct Android APK install
+            - `RoK-Booster-${{ steps.release_meta.outputs.tag }}.aab` — Android App Bundle
 
             **Signing:** ${{ steps.signing.outputs.signing_mode }}
           files: |
-            app/build/outputs/apk/release/*.apk
-            app/build/outputs/bundle/release/*.aab
+            release-dist/RoK-Booster-${{ steps.release_meta.outputs.tag }}.apk
+            release-dist/RoK-Booster-${{ steps.release_meta.outputs.tag }}.aab
