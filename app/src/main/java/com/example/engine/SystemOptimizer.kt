@@ -11,8 +11,10 @@ import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Environment
+import android.os.PowerManager
 import android.os.Process
 import android.os.StatFs
 import android.os.storage.StorageManager
@@ -36,10 +38,17 @@ class SystemOptimizer(
         context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
     private val notificationManager =
         context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+    private val powerManager =
+        context.getSystemService(Context.POWER_SERVICE) as PowerManager
+    private val wifiManager =
+        context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
 
     private var savedInterruptionFilter: Int? = null
     private var savedBrightnessMode: Int? = null
     private var savedBrightnessValue: Int? = null
+    private var savedScreenOffTimeout: Int? = null
+    private var savedAutoRotate: Int? = null
+    private var wifiLock: WifiManager.WifiLock? = null
 
     fun checkPermissions(): PermissionStatus {
         val hasUsage = hasUsageStatsPermission()
@@ -135,12 +144,44 @@ class SystemOptimizer(
         (after - before).coerceAtLeast(0L)
     }
 
+    suspend fun trimAllBackgroundApps(protectedPackages: Set<String>): Pair<Int, Long> =
+        withContext(Dispatchers.IO) {
+            val beforeAvailMb = currentAvailRamMb()
+            val myPkg = context.packageName
+            val launchableTargets = gameDetector.getAllLaunchableApps()
+                .filter { !it.isDetectedGame && it.packageName != myPkg && !protectedPackages.contains(it.packageName) }
+                .map { it.packageName }
+            val recentTargets = getEligibleBackgroundApps(protectedPackages)
+                .filter { !it.isGame }
+                .map { it.packageName }
+            val allTargets = (recentTargets + launchableTargets).distinct()
+
+            var trimmedCount = 0
+            repeat(2) { pass ->
+                for (pkg in allTargets) {
+                    runCatching {
+                        activityManager.killBackgroundProcesses(pkg)
+                        if (pass == 0) trimmedCount++
+                    }
+                }
+                if (pass == 0) delay(110L)
+            }
+            Runtime.getRuntime().gc()
+            delay(180L)
+            val afterAvailMb = currentAvailRamMb()
+            val freedMb = (afterAvailMb - beforeAvailMb).coerceAtLeast(0L)
+            trimmedCount to freedMb
+        }
+
     suspend fun runBoost(
         activity: Activity?,
         tier: GraphicsTier,
         targetHz: Int,
         enableDnd: Boolean,
         lockBrightness: Boolean,
+        wifiLowLatency: Boolean = true,
+        keepScreenAwake: Boolean = true,
+        lockRotation: Boolean = false,
         protectedPackages: Set<String>
     ): BoostResult = withContext(Dispatchers.IO) {
         val summary = mutableListOf<String>()
@@ -150,11 +191,15 @@ class SystemOptimizer(
             .filter { !it.isGame }
 
         var trimmedCount = 0
-        for (app in candidates) {
-            runCatching {
-                activityManager.killBackgroundProcesses(app.packageName)
-                trimmedCount++
+        val passes = if (tier.aggressiveMemoryTrim) 2 else 1
+        repeat(passes) { pass ->
+            for (app in candidates) {
+                runCatching {
+                    activityManager.killBackgroundProcesses(app.packageName)
+                    if (pass == 0) trimmedCount++
+                }
             }
+            if (pass == 0 && passes > 1) delay(110L)
         }
         Runtime.getRuntime().gc()
         delay(180L)
@@ -168,6 +213,52 @@ class SystemOptimizer(
                 "Sent memory trim to $trimmedCount eligible background apps (Android 14+ protects active cached services)"
             }
         )
+
+        // Wi-Fi Low-Latency Lock (API 29+)
+        var wifiLowLatencyApplied = false
+        if (wifiLowLatency) {
+            runCatching {
+                val wm = wifiManager ?: return@runCatching
+                if (wifiLock == null) {
+                    val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+                    } else {
+                        @Suppress("DEPRECATION")
+                        WifiManager.WIFI_MODE_FULL_HIGH_PERF
+                    }
+                    wifiLock = wm.createWifiLock(mode, "RoKBooster:LowLatencyLock").apply {
+                        setReferenceCounted(false)
+                    }
+                }
+                if (wifiLock?.isHeld == false) {
+                    wifiLock?.acquire()
+                }
+                wifiLowLatencyApplied = wifiLock?.isHeld == true
+                telemetryMonitor.isWifiLowLatencyHeld = wifiLowLatencyApplied
+                if (wifiLowLatencyApplied) {
+                    summary.add("Wi-Fi Low-Latency radio lock engaged for steady ping")
+                }
+            }
+        } else {
+            releaseWifiLock()
+        }
+
+        // Sustained Performance Mode (API 24+)
+        var sustainedPerfApplied = false
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N &&
+            powerManager.isSustainedPerformanceModeSupported &&
+            activity != null
+        ) {
+            sustainedPerfApplied = withContext(Dispatchers.Main) {
+                runCatching {
+                    activity.window.setSustainedPerformanceMode(true)
+                    true
+                }.getOrDefault(false)
+            }
+            if (sustainedPerfApplied) {
+                summary.add("Android Sustained Performance mode enabled for thermal consistency")
+            }
+        }
 
         // DND focus mode
         var dndApplied = false
@@ -223,11 +314,51 @@ class SystemOptimizer(
             }
         }
 
+        // Screen Timeout (30 min Keep-Awake) & Rotation Lock
+        var screenTimeoutApplied = false
+        if (keepScreenAwake && Settings.System.canWrite(context)) {
+            runCatching {
+                if (savedScreenOffTimeout == null) {
+                    savedScreenOffTimeout = Settings.System.getInt(
+                        context.contentResolver,
+                        Settings.System.SCREEN_OFF_TIMEOUT
+                    )
+                }
+                Settings.System.putInt(
+                    context.contentResolver,
+                    Settings.System.SCREEN_OFF_TIMEOUT,
+                    1_800_000
+                )
+                screenTimeoutApplied = true
+                summary.add("Screen sleep timeout extended to 30 min during match")
+            }
+        }
+
+        if (lockRotation && Settings.System.canWrite(context)) {
+            runCatching {
+                if (savedAutoRotate == null) {
+                    savedAutoRotate = Settings.System.getInt(
+                        context.contentResolver,
+                        Settings.System.ACCELEROMETER_ROTATION
+                    )
+                }
+                Settings.System.putInt(
+                    context.contentResolver,
+                    Settings.System.ACCELEROMETER_ROTATION,
+                    0
+                )
+                summary.add("Screen orientation locked to prevent accidental flips")
+            }
+        }
+
         // Display refresh rate (in-app window mode)
         val appliedHz = withContext(Dispatchers.Main) {
             telemetryMonitor.applyDisplayRefreshRate(activity, targetHz)
         }
         summary.add("Window refresh rate target set to ${appliedHz}Hz (Profile: ${tier.title})")
+
+        // Refresh ping sample so UI shows live latency after boost
+        telemetryMonitor.probeNetworkPingMs()
 
         BoostResult(
             timestampMs = System.currentTimeMillis(),
@@ -235,13 +366,36 @@ class SystemOptimizer(
             trimmedProcessCount = trimmedCount,
             dndApplied = dndApplied,
             brightnessApplied = brightnessApplied,
+            wifiLowLatencyApplied = wifiLowLatencyApplied,
+            sustainedPerfApplied = sustainedPerfApplied,
+            screenTimeoutApplied = screenTimeoutApplied,
             targetHzApplied = appliedHz,
             summaryLines = summary
         )
     }
 
-    fun restorePreviousSettings(): Boolean {
+    fun releaseWifiLock() {
+        runCatching {
+            if (wifiLock?.isHeld == true) {
+                wifiLock?.release()
+            }
+        }
+        telemetryMonitor.isWifiLowLatencyHeld = false
+    }
+
+    fun restorePreviousSettings(activity: Activity? = null): Boolean {
         var restored = false
+        if (wifiLock?.isHeld == true) {
+            releaseWifiLock()
+            restored = true
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && activity != null) {
+            runCatching {
+                activity.runOnUiThread {
+                    runCatching { activity.window.setSustainedPerformanceMode(false) }
+                }
+            }
+        }
         savedInterruptionFilter?.let { prev ->
             if (notificationManager.isNotificationPolicyAccessGranted) {
                 runCatching {
@@ -272,9 +426,31 @@ class SystemOptimizer(
                     restored = true
                 }
             }
+            savedScreenOffTimeout?.let { timeout ->
+                runCatching {
+                    Settings.System.putInt(
+                        context.contentResolver,
+                        Settings.System.SCREEN_OFF_TIMEOUT,
+                        timeout
+                    )
+                    restored = true
+                }
+            }
+            savedAutoRotate?.let { rotate ->
+                runCatching {
+                    Settings.System.putInt(
+                        context.contentResolver,
+                        Settings.System.ACCELEROMETER_ROTATION,
+                        rotate
+                    )
+                    restored = true
+                }
+            }
         }
         savedBrightnessMode = null
         savedBrightnessValue = null
+        savedScreenOffTimeout = null
+        savedAutoRotate = null
         return restored
     }
 

@@ -103,7 +103,12 @@ class BoosterViewModel(application: Application) : AndroidViewModel(application)
         telemetryMonitor.startFrameMonitoring()
         if (telemetryJob?.isActive == true) return
         telemetryJob = viewModelScope.launch {
+            var tickCount = 0
             while (isActive) {
+                if (tickCount % 4 == 0) {
+                    telemetryMonitor.probeNetworkPingMs()
+                }
+                tickCount++
                 val snapshot = telemetryMonitor.readSnapshot()
                 val modes = telemetryMonitor.getSupportedDisplayModes()
                 _uiState.update { current ->
@@ -136,6 +141,10 @@ class BoosterViewModel(application: Application) : AndroidViewModel(application)
                 displayModes = modes,
                 telemetry = snapshot
             )
+        }
+        viewModelScope.launch {
+            telemetryMonitor.probeNetworkPingMs()
+            _uiState.update { it.copy(telemetry = telemetryMonitor.readSnapshot()) }
         }
         refreshGamesList()
         refreshBackgroundApps()
@@ -198,6 +207,9 @@ class BoosterViewModel(application: Application) : AndroidViewModel(application)
                 targetHz = config.currentTargetHz(),
                 enableDnd = config.enableDndOnBoost,
                 lockBrightness = config.lockBrightnessOnBoost,
+                wifiLowLatency = config.wifiLowLatencyOnBoost,
+                keepScreenAwake = config.keepScreenAwakeOnBoost,
+                lockRotation = config.lockRotationOnBoost,
                 protectedPackages = protected
             )
             repository.recordBoost(result.ramFreedMb, result.timestampMs)
@@ -219,12 +231,14 @@ class BoosterViewModel(application: Application) : AndroidViewModel(application)
             performOneClickBoost(activity)
         } else {
             viewModelScope.launch {
-                val restored = optimizer.restorePreviousSettings()
+                val restored = optimizer.restorePreviousSettings(activity)
                 repository.setGamingModeActive(false)
+                val updatedSnap = telemetryMonitor.readSnapshot()
                 _uiState.update {
                     it.copy(
+                        telemetry = updatedSnap,
                         bannerMessage = if (restored) {
-                            "Gaming Mode OFF • Previous DND & brightness restored"
+                            "Gaming Mode OFF • System settings & Wi-Fi lock restored"
                         } else {
                             "Gaming Mode OFF"
                         }
@@ -253,13 +267,18 @@ class BoosterViewModel(application: Application) : AndroidViewModel(application)
                 targetHz = preset.recommendedHz,
                 enableDnd = config.enableDndOnBoost,
                 lockBrightness = config.lockBrightnessOnBoost,
+                wifiLowLatency = config.wifiLowLatencyOnBoost,
+                keepScreenAwake = config.keepScreenAwakeOnBoost,
+                lockRotation = config.lockRotationOnBoost,
                 protectedPackages = protected
             )
             repository.recordBoost(result.ramFreedMb, result.timestampMs)
+            val updatedSnap = telemetryMonitor.readSnapshot()
             _uiState.update {
                 it.copy(
                     isBoosting = false,
                     lastBoostResult = result,
+                    telemetry = updatedSnap,
                     bannerMessage = "${preset.title} Battle Mode active • ${preset.recommendedHz}Hz & ${preset.graphicsTier.title}"
                 )
             }
@@ -314,6 +333,28 @@ class BoosterViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun setWifiLowLatencyOnBoost(enabled: Boolean) {
+        viewModelScope.launch {
+            repository.updateRokConfig { it.copy(wifiLowLatencyOnBoost = enabled) }
+            if (!enabled) {
+                optimizer.releaseWifiLock()
+                _uiState.update { it.copy(telemetry = telemetryMonitor.readSnapshot()) }
+            }
+        }
+    }
+
+    fun setKeepScreenAwakeOnBoost(enabled: Boolean) {
+        viewModelScope.launch {
+            repository.updateRokConfig { it.copy(keepScreenAwakeOnBoost = enabled) }
+        }
+    }
+
+    fun setLockRotationOnBoost(enabled: Boolean) {
+        viewModelScope.launch {
+            repository.updateRokConfig { it.copy(lockRotationOnBoost = enabled) }
+        }
+    }
+
     fun setRestoreOnExit(enabled: Boolean) {
         viewModelScope.launch {
             repository.updateRokConfig { it.copy(restoreOnExit = enabled) }
@@ -362,6 +403,25 @@ class BoosterViewModel(application: Application) : AndroidViewModel(application)
                         "Trimmed ${app.appName} (+$freed MB RAM)"
                     } else {
                         "Trim requested for ${app.appName}. Use Force Stop in App Info if protected by OS."
+                    }
+                )
+            }
+            refreshBackgroundApps()
+        }
+    }
+
+    fun trimAllBackgroundApps() {
+        viewModelScope.launch {
+            val protected = _uiState.value.trackedGames.map { it.packageName }.toSet()
+            val (count, freed) = optimizer.trimAllBackgroundApps(protected)
+            val snap = telemetryMonitor.readSnapshot()
+            _uiState.update {
+                it.copy(
+                    telemetry = snap,
+                    bannerMessage = if (freed > 0L) {
+                        "Trimmed $count background apps (+$freed MB RAM)"
+                    } else {
+                        "Multi-pass memory trim sent to $count non-game apps"
                     }
                 )
             }
@@ -458,10 +518,19 @@ class BoosterViewModel(application: Application) : AndroidViewModel(application)
                 targetHz = hz,
                 enableDnd = config.enableDndOnBoost,
                 lockBrightness = config.lockBrightnessOnBoost,
+                wifiLowLatency = config.wifiLowLatencyOnBoost,
+                keepScreenAwake = config.keepScreenAwakeOnBoost,
+                lockRotation = config.lockRotationOnBoost,
                 protectedPackages = protected
             )
             repository.recordBoost(result.ramFreedMb, result.timestampMs)
-            _uiState.update { it.copy(isBoosting = false, lastBoostResult = result) }
+            _uiState.update {
+                it.copy(
+                    isBoosting = false,
+                    lastBoostResult = result,
+                    telemetry = telemetryMonitor.readSnapshot()
+                )
+            }
 
             val launchIntent = optimizer.launchGameIntent(game.packageName)
             if (launchIntent != null) {

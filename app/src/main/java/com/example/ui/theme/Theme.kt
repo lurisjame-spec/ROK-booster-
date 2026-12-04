@@ -5,19 +5,20 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
-private val CyberGamingColorScheme = darkColorScheme(
-    primary = TacticalCyan,
+private val LuxuryAtelierColorScheme = darkColorScheme(
+    primary = ChampagneGold,
     onPrimary = ObsidianBg,
     primaryContainer = ObsidianSurfaceHigh,
-    onPrimaryContainer = TacticalCyan,
-    secondary = ElectricPurple,
-    onSecondary = TextPrimary,
-    secondaryContainer = ColorTokens.PurpleContainer,
-    onSecondaryContainer = ElectricPurple,
-    tertiary = NeonBlue,
-    onTertiary = TextPrimary,
+    onPrimaryContainer = ChampagneGold,
+    secondary = BurnishedBronze,
+    onSecondary = ObsidianBg,
+    secondaryContainer = Color(0xFF231D15),
+    onSecondaryContainer = ChampagneGold,
+    tertiary = PlatinumIvory,
+    onTertiary = ObsidianBg,
     background = ObsidianBg,
     onBackground = TextPrimary,
     surface = ObsidianSurface,
@@ -28,21 +29,17 @@ private val CyberGamingColorScheme = darkColorScheme(
     surfaceContainerLow = ObsidianSurface,
     surfaceContainer = ObsidianSurfaceHigh,
     surfaceContainerHigh = ObsidianSurfaceHighest,
-    outline = ObsidianBorder,
-    outlineVariant = ObsidianBorder,
+    outline = GlassBorderSoft,
+    outlineVariant = GlassDivider,
     error = CrimsonAlert,
     onError = TextPrimary
 )
 
-private object ColorTokens {
-    val PurpleContainer = androidx.compose.ui.graphics.Color(0xFF231538)
-}
-
 val TacticalShapes = Shapes(
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(18.dp),
-    large = RoundedCornerShape(24.dp),
-    extraLarge = RoundedCornerShape(30.dp)
+    small = RoundedCornerShape(14.dp),
+    medium = RoundedCornerShape(22.dp),
+    large = RoundedCornerShape(28.dp),
+    extraLarge = RoundedCornerShape(32.dp)
 )
 
 @Composable
@@ -50,7 +47,7 @@ fun RoKBoosterTheme(
     content: @Composable () -> Unit
 ) {
     MaterialTheme(
-        colorScheme = CyberGamingColorScheme,
+        colorScheme = LuxuryAtelierColorScheme,
         typography = AppTypography,
         shapes = TacticalShapes,
         content = content

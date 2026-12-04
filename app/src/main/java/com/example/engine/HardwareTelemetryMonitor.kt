@@ -6,14 +6,24 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.hardware.display.DisplayManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.net.wifi.WifiInfo
+import android.net.wifi.WifiManager
 import android.os.BatteryManager
 import android.os.Build
+import android.os.PerformanceHintManager
 import android.os.PowerManager
+import android.os.Process
 import android.view.Choreographer
 import android.view.Display
 import com.example.model.DisplayModeInfo
 import com.example.model.HardwareTelemetry
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
+import java.net.InetSocketAddress
+import java.net.Socket
 import kotlin.math.roundToInt
 
 class HardwareTelemetryMonitor(private val context: Context) {
@@ -26,9 +36,21 @@ class HardwareTelemetryMonitor(private val context: Context) {
         context.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
     private val displayManager =
         context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
+    private val connectivityManager =
+        context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+    private val wifiManager =
+        context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
 
     private var prevCpuTotal: Long = 0L
     private var prevCpuIdle: Long = 0L
+
+    @Volatile
+    private var latestPingMs: Int? = null
+
+    @Volatile
+    var isWifiLowLatencyHeld: Boolean = false
+
+    private var hintSession: PerformanceHintManager.Session? = null
 
     // Real Choreographer frame-pacing tracker
     @Volatile
@@ -61,6 +83,9 @@ class HardwareTelemetryMonitor(private val context: Context) {
                     if (frameMs > targetIntervalMs * 1.6f) {
                         jankCounter++
                     }
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        runCatching { hintSession?.reportActualWorkDuration(frameDeltaNs) }
+                    }
                 }
                 lastFrameNs = frameTimeNanos
                 frameCount++
@@ -81,6 +106,7 @@ class HardwareTelemetryMonitor(private val context: Context) {
             windowStartNs = 0L
             lastFrameNs = 0L
             frameCount = 0
+            initPerformanceHintSession(getCurrentDisplayRefreshRate())
             Choreographer.getInstance().postFrameCallback(frameCallback)
         }
     }
@@ -88,6 +114,82 @@ class HardwareTelemetryMonitor(private val context: Context) {
     fun stopFrameMonitoring() {
         isChoreographerRunning = false
         Choreographer.getInstance().removeFrameCallback(frameCallback)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            runCatching { hintSession?.close() }
+            hintSession = null
+        }
+    }
+
+    private fun initPerformanceHintSession(targetHz: Int) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        runCatching {
+            val phm = context.getSystemService(PerformanceHintManager::class.java) ?: return
+            val targetDurationNs = 1_000_000_000L / targetHz.coerceAtLeast(60)
+            hintSession?.close()
+            hintSession = phm.createHintSession(intArrayOf(Process.myTid()), targetDurationNs)
+        }
+    }
+
+    suspend fun probeNetworkPingMs(): Int? = withContext(Dispatchers.IO) {
+        val activeNetwork = connectivityManager.activeNetwork
+        val caps = connectivityManager.getNetworkCapabilities(activeNetwork)
+        if (caps == null || !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) {
+            latestPingMs = null
+            return@withContext null
+        }
+        val measured = runCatching {
+            val startNs = System.nanoTime()
+            Socket().use { socket ->
+                socket.connect(InetSocketAddress("1.1.1.1", 443), 1200)
+            }
+            ((System.nanoTime() - startNs) / 1_000_000L).toInt().coerceIn(1, 999)
+        }.getOrNull() ?: runCatching {
+            val startNs = System.nanoTime()
+            Socket().use { socket ->
+                socket.connect(InetSocketAddress("8.8.8.8", 53), 1200)
+            }
+            ((System.nanoTime() - startNs) / 1_000_000L).toInt().coerceIn(1, 999)
+        }.getOrNull()
+        latestPingMs = measured
+        measured
+    }
+
+    private fun readNetworkSummary(): Triple<String, Int?, Int?> {
+        val activeNetwork = connectivityManager.activeNetwork
+        val caps = connectivityManager.getNetworkCapabilities(activeNetwork)
+            ?: return Triple("Offline", null, null)
+
+        return when {
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> {
+                val wifiInfo: WifiInfo? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    (caps.transportInfo as? WifiInfo) ?: runCatching {
+                        @Suppress("DEPRECATION")
+                        wifiManager?.connectionInfo
+                    }.getOrNull()
+                } else {
+                    runCatching {
+                        @Suppress("DEPRECATION")
+                        wifiManager?.connectionInfo
+                    }.getOrNull()
+                }
+                val rssi = wifiInfo?.rssi?.takeIf { it in -120..-10 }
+                val linkMbps = wifiInfo?.linkSpeed?.takeIf { it > 0 }
+                val label = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    when (wifiInfo?.wifiStandard) {
+                        android.net.wifi.ScanResult.WIFI_STANDARD_11BE -> "Wi-Fi 7"
+                        android.net.wifi.ScanResult.WIFI_STANDARD_11AX -> "Wi-Fi 6"
+                        android.net.wifi.ScanResult.WIFI_STANDARD_11AC -> "Wi-Fi 5"
+                        else -> "Wi-Fi"
+                    }
+                } else {
+                    "Wi-Fi"
+                }
+                Triple(label, rssi, linkMbps)
+            }
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> Triple("Cellular 5G/LTE", null, null)
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> Triple("Ethernet", null, null)
+            else -> Triple("Connected", null, null)
+        }
     }
 
     fun readSnapshot(): HardwareTelemetry {
@@ -149,6 +251,7 @@ class HardwareTelemetryMonitor(private val context: Context) {
         val currentHz = displayModes.firstOrNull { it.isCurrent }?.refreshRateHz
             ?: getCurrentDisplayRefreshRate()
         val maxHz = displayModes.maxOfOrNull { it.refreshRateHz } ?: currentHz
+        val (netLabel, rssi, linkMbps) = readNetworkSummary()
 
         val manufacturer = Build.MANUFACTURER.orEmpty()
         val isXiaomi = manufacturer.equals("Xiaomi", ignoreCase = true) ||
@@ -184,6 +287,14 @@ class HardwareTelemetryMonitor(private val context: Context) {
             currentDisplayHz = currentHz,
             maxSupportedHz = maxHz,
             isPowerSaveMode = powerManager.isPowerSaveMode,
+            isSustainedPerformanceSupported = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                powerManager.isSustainedPerformanceModeSupported
+            } else false,
+            networkTypeLabel = netLabel,
+            networkPingMs = latestPingMs,
+            wifiRssiDbm = rssi,
+            wifiLinkSpeedMbps = linkMbps,
+            wifiLowLatencyActive = isWifiLowLatencyHeld,
             deviceManufacturer = manufacturer,
             deviceModel = Build.MODEL.orEmpty(),
             androidVersionLabel = "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",

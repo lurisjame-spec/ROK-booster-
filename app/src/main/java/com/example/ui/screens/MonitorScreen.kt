@@ -20,6 +20,7 @@ import androidx.compose.material.icons.rounded.DisplaySettings
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Thermostat
+import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -34,11 +35,12 @@ import com.example.ui.components.TelemetrySparklineChart
 import com.example.ui.components.TransparencyNoticeCard
 import com.example.ui.components.VitalMetricTile
 import com.example.ui.theme.AmberWarm
+import com.example.ui.theme.BurnishedBronze
+import com.example.ui.theme.ChampagneGold
 import com.example.ui.theme.CrimsonAlert
-import com.example.ui.theme.ElectricPurple
 import com.example.ui.theme.EmeraldOptimal
-import com.example.ui.theme.NeonBlue
-import com.example.ui.theme.TacticalCyan
+import com.example.ui.theme.GlassSurfaceBottom
+import com.example.ui.theme.PlatinumIvory
 import com.example.viewmodel.BoosterUiState
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -55,20 +57,21 @@ fun MonitorScreen(
                 .fillMaxSize()
                 .widthIn(max = 680.dp)
                 .align(Alignment.TopCenter),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {
                 Column {
                     Text(
-                        text = "LIVE TELEMETRY HUD",
+                        text = "TELEMETRY INSTRUMENT",
                         style = MaterialTheme.typography.labelSmall,
-                        color = TacticalCyan
+                        color = ChampagneGold
                     )
+                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "Performance & Thermal Monitor",
+                        text = "System Monitor",
                         style = MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = PlatinumIvory
                     )
                     Text(
                         text = "${telemetry.deviceManufacturer} ${telemetry.deviceModel} • ${telemetry.androidVersionLabel}",
@@ -78,9 +81,9 @@ fun MonitorScreen(
                 }
             }
 
-            // Circular Gauges Summary
+            // Watch-Subdial Circular Summary
             item {
-                TacticalCard(glowAccent = ElectricPurple) {
+                TacticalCard(glowAccent = ChampagneGold) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceEvenly
@@ -91,16 +94,16 @@ fun MonitorScreen(
                             valueText = "${telemetry.renderFps}",
                             label = "Render FPS",
                             subText = "${telemetry.currentDisplayHz}Hz",
-                            accentColor = TacticalCyan,
-                            secondaryColor = NeonBlue
+                            accentColor = ChampagneGold,
+                            secondaryColor = PlatinumIvory
                         )
                         CircularTelemetryMeter(
                             progress = telemetry.ramUsagePercent / 100f,
                             valueText = "${telemetry.ramUsagePercent}%",
-                            label = "RAM Load",
+                            label = "Memory",
                             subText = "${telemetry.ramUsedMb}MB",
-                            accentColor = NeonBlue,
-                            secondaryColor = ElectricPurple
+                            accentColor = PlatinumIvory,
+                            secondaryColor = ChampagneGold
                         )
                         val tempVal = telemetry.cpuTempC ?: telemetry.batteryTempC
                         val tempColor = when {
@@ -114,7 +117,7 @@ fun MonitorScreen(
                             label = if (telemetry.cpuTempC != null) "CPU Temp" else "Device Temp",
                             subText = telemetry.thermalStatusLabel,
                             accentColor = tempColor,
-                            secondaryColor = ElectricPurple
+                            secondaryColor = ChampagneGold
                         )
                     }
                 }
@@ -122,12 +125,12 @@ fun MonitorScreen(
 
             // Hardware Sensor Cards
             item {
-                TacticalCard(glowAccent = TacticalCyan) {
+                TacticalCard(glowAccent = BurnishedBronze) {
                     SectionHeader(
                         title = "Thermal & CPU Sensors",
                         subtitle = "Real Android sensor & sysfs readings",
                         icon = Icons.Rounded.Thermostat,
-                        accentColor = ElectricPurple
+                        accentColor = ChampagneGold
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     Row(
@@ -139,7 +142,7 @@ fun MonitorScreen(
                             value = telemetry.cpuTempC?.let { String.format("%.1f °C", it) } ?: "Restricted",
                             subValue = telemetry.cpuTempSource,
                             icon = Icons.Rounded.Thermostat,
-                            accentColor = ElectricPurple,
+                            accentColor = ChampagneGold,
                             modifier = Modifier.weight(1f)
                         )
                         VitalMetricTile(
@@ -163,7 +166,7 @@ fun MonitorScreen(
                             value = telemetry.cpuUsagePercent?.let { "$it%" } ?: "Restricted",
                             subValue = telemetry.cpuSourceLabel,
                             icon = Icons.Rounded.Memory,
-                            accentColor = NeonBlue,
+                            accentColor = PlatinumIvory,
                             modifier = Modifier.weight(1f)
                         )
                         VitalMetricTile(
@@ -171,7 +174,7 @@ fun MonitorScreen(
                             value = if (telemetry.frameTimeMs > 0f) String.format("%.1f ms", telemetry.frameTimeMs) else "-- ms",
                             subValue = "Jank events: ${telemetry.jankCount}",
                             icon = Icons.Rounded.Speed,
-                            accentColor = TacticalCyan,
+                            accentColor = BurnishedBronze,
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -179,9 +182,9 @@ fun MonitorScreen(
                     if (telemetry.cpuCoreFreqsMhz.isNotEmpty()) {
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
-                            text = "Live CPU Core Frequencies (MHz)",
+                            text = "CPU Core Frequencies (MHz)",
                             style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = PlatinumIvory
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         FlowRow(
@@ -190,14 +193,14 @@ fun MonitorScreen(
                         ) {
                             telemetry.cpuCoreFreqsMhz.forEachIndexed { idx, mhz ->
                                 Surface(
-                                    shape = RoundedCornerShape(6.dp),
-                                    color = MaterialTheme.colorScheme.surfaceVariant
+                                    shape = RoundedCornerShape(50),
+                                    color = GlassSurfaceBottom.copy(alpha = 0.08f)
                                 ) {
                                     Text(
-                                        text = "Core $idx: ${mhz} MHz",
+                                        text = "Core $idx • ${mhz}MHz",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = TacticalCyan,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                        color = ChampagneGold,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                                     )
                                 }
                             }
@@ -206,21 +209,68 @@ fun MonitorScreen(
                 }
             }
 
+            // Network & Performance Engine Telemetry
+            item {
+                TacticalCard(glowAccent = ChampagneGold) {
+                    SectionHeader(
+                        title = "Network & Engine Capabilities",
+                        subtitle = "Live socket latency, Wi-Fi lock & Android ADPF status",
+                        icon = Icons.Rounded.Wifi,
+                        accentColor = ChampagneGold
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        val pingSub = buildString {
+                            append(telemetry.networkTypeLabel)
+                            telemetry.wifiRssiDbm?.let { append(" • ${it}dBm") }
+                            telemetry.wifiLinkSpeedMbps?.let { append(" • ${it}Mbps") }
+                        }
+                        VitalMetricTile(
+                            label = if (telemetry.wifiLowLatencyActive) "Ping (Low-Latency ON)" else "Network Ping",
+                            value = telemetry.networkPingMs?.let { "${it} ms" } ?: "-- ms",
+                            subValue = pingSub,
+                            icon = Icons.Rounded.Wifi,
+                            accentColor = when {
+                                telemetry.wifiLowLatencyActive -> EmeraldOptimal
+                                (telemetry.networkPingMs ?: 999) <= 80 -> ChampagneGold
+                                else -> AmberWarm
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                        VitalMetricTile(
+                            label = "Engine Readiness",
+                            value = "${telemetry.calculateReadinessScore()}%",
+                            subValue = if (telemetry.isSustainedPerformanceSupported) {
+                                "Sustained Perf + ADPF"
+                            } else {
+                                "Standard Thermal API"
+                            },
+                            icon = Icons.Rounded.Speed,
+                            accentColor = PlatinumIvory,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+
             // Live Sparklines
             item {
-                TacticalCard(glowAccent = NeonBlue) {
+                TacticalCard(glowAccent = ChampagneGold) {
                     SectionHeader(
-                        title = "Real-Time Telemetry Graphs",
-                        subtitle = "Live sampling while Monitor is active",
+                        title = "Telemetry Graphs",
+                        subtitle = "Live hardware sampling",
                         icon = Icons.Rounded.Speed,
-                        accentColor = NeonBlue
+                        accentColor = ChampagneGold
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     TelemetrySparklineChart(
                         values = uiState.fpsHistory,
                         minValue = 0f,
                         maxValue = telemetry.maxSupportedHz.coerceAtLeast(60).toFloat(),
-                        lineColor = TacticalCyan,
+                        lineColor = ChampagneGold,
                         label = "Render FPS (Choreographer)",
                         currentReading = "${telemetry.renderFps} FPS"
                     )
@@ -229,7 +279,7 @@ fun MonitorScreen(
                         values = uiState.tempHistory,
                         minValue = 20f,
                         maxValue = 50f,
-                        lineColor = ElectricPurple,
+                        lineColor = BurnishedBronze,
                         label = "Device Temperature (°C)",
                         currentReading = String.format("%.1f °C", telemetry.batteryTempC)
                     )
@@ -238,7 +288,7 @@ fun MonitorScreen(
                         values = uiState.ramHistory,
                         minValue = 0f,
                         maxValue = 100f,
-                        lineColor = NeonBlue,
+                        lineColor = PlatinumIvory,
                         label = "RAM Utilization (%)",
                         currentReading = "${telemetry.ramUsedMb} / ${telemetry.ramTotalMb} MB"
                     )
@@ -252,7 +302,7 @@ fun MonitorScreen(
                         title = "Hardware Display Modes",
                         subtitle = "Detected via Display.supportedModes",
                         icon = Icons.Rounded.DisplaySettings,
-                        accentColor = TacticalCyan
+                        accentColor = PlatinumIvory
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     uiState.displayModes.take(6).forEach { mode ->
@@ -271,7 +321,7 @@ fun MonitorScreen(
                                 text = "${String.format("%.2f", mode.rawRefreshRate)} Hz" +
                                     if (mode.isCurrent) " • ACTIVE" else "",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = if (mode.isCurrent) EmeraldOptimal else MaterialTheme.colorScheme.onSurface
+                                color = if (mode.isCurrent) EmeraldOptimal else PlatinumIvory
                             )
                         }
                     }

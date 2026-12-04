@@ -143,6 +143,9 @@ data class RokProfileConfig(
     val activeBattlePreset: BattlePreset = BattlePreset.KVK,
     val enableDndOnBoost: Boolean = true,
     val lockBrightnessOnBoost: Boolean = false,
+    val wifiLowLatencyOnBoost: Boolean = true,
+    val keepScreenAwakeOnBoost: Boolean = true,
+    val lockRotationOnBoost: Boolean = false,
     val restoreOnExit: Boolean = true,
     val autoGameModeEnabled: Boolean = false
 ) {
@@ -186,6 +189,12 @@ data class HardwareTelemetry(
     val currentDisplayHz: Int = 60,
     val maxSupportedHz: Int = 60,
     val isPowerSaveMode: Boolean = false,
+    val isSustainedPerformanceSupported: Boolean = false,
+    val networkTypeLabel: String = "Checking...",
+    val networkPingMs: Int? = null,
+    val wifiRssiDbm: Int? = null,
+    val wifiLinkSpeedMbps: Int? = null,
+    val wifiLowLatencyActive: Boolean = false,
     val deviceManufacturer: String = "",
     val deviceModel: String = "",
     val androidVersionLabel: String = "",
@@ -200,6 +209,46 @@ data class HardwareTelemetry(
             thermalStatusLevel == 2 || batteryTempC >= 39.5f -> "Warm — Monitor Load"
             else -> "Optimal Gaming State"
         }
+
+    fun calculateReadinessScore(): Int {
+        var score = 0
+        // Memory headroom (up to 30 pts)
+        score += when {
+            ramUsagePercent < 65 -> 30
+            ramUsagePercent < 78 -> 24
+            ramUsagePercent < 88 -> 15
+            else -> 6
+        }
+        // Thermal stability (up to 30 pts)
+        val effectiveTemp = cpuTempC ?: batteryTempC
+        score += when {
+            thermalStatusLevel == 0 && effectiveTemp < 38.5f -> 30
+            thermalStatusLevel <= 1 && effectiveTemp < 40.5f -> 22
+            thermalStatusLevel <= 2 && effectiveTemp < 42.5f -> 12
+            else -> 4
+        }
+        // Power state (20 pts)
+        if (!isPowerSaveMode) score += 16
+        if (!(isCharging && batteryTempC >= 39f)) score += 4
+        // Network latency (20 pts)
+        score += when {
+            networkPingMs != null && networkPingMs <= 55 -> 20
+            networkPingMs != null && networkPingMs <= 110 -> 14
+            networkPingMs != null -> 8
+            networkTypeLabel != "Offline" -> 12
+            else -> 0
+        }
+        return score.coerceIn(0, 100)
+    }
+
+    fun readinessAdvice(): String? = when {
+        isPowerSaveMode -> "Disable Battery Saver to unlock full CPU clocks & high Hz"
+        thermalStatusLevel >= 3 || batteryTempC >= 42f -> "Device is hot — step down to 60Hz or unplug charger"
+        ramUsagePercent >= 85 -> "RAM load high — tap Engage or Trim All before entering KvK"
+        networkPingMs != null && networkPingMs > 120 -> "High ping (${networkPingMs}ms) — switch closer to router or 5G"
+        networkTypeLabel == "Offline" -> "No active network connection detected"
+        else -> null
+    }
 }
 
 data class BackgroundAppInfo(
@@ -252,6 +301,9 @@ data class BoostResult(
     val trimmedProcessCount: Int,
     val dndApplied: Boolean,
     val brightnessApplied: Boolean,
+    val wifiLowLatencyApplied: Boolean,
+    val sustainedPerfApplied: Boolean,
+    val screenTimeoutApplied: Boolean,
     val targetHzApplied: Int,
     val summaryLines: List<String>
 )

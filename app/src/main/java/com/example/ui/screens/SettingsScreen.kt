@@ -31,7 +31,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -41,18 +40,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.BuildConfig
+import com.example.ui.components.GlassBadge
 import com.example.ui.components.PermissionStatusRow
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.TacticalCard
 import com.example.ui.components.TransparencyNoticeCard
-import com.example.ui.theme.ElectricPurple
+import com.example.ui.theme.BurnishedBronze
+import com.example.ui.theme.ChampagneGold
 import com.example.ui.theme.EmeraldOptimal
-import com.example.ui.theme.NeonBlue
-import com.example.ui.theme.ObsidianBorder
-import com.example.ui.theme.TacticalCyan
+import com.example.ui.theme.GlassBorderSoft
+import com.example.ui.theme.GlassDivider
+import com.example.ui.theme.ObsidianBg
+import com.example.ui.theme.PlatinumIvory
 import com.example.viewmodel.BoosterUiState
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -64,6 +65,9 @@ fun SettingsScreen(
     onToggleAutoGameMode: (Boolean) -> Unit,
     onToggleDndOnBoost: (Boolean) -> Unit,
     onToggleBrightnessLock: (Boolean) -> Unit,
+    onToggleWifiLowLatency: (Boolean) -> Unit,
+    onToggleKeepScreenAwake: (Boolean) -> Unit,
+    onToggleLockRotation: (Boolean) -> Unit,
     onToggleRestoreOnExit: (Boolean) -> Unit,
     onGrantUsageAccess: () -> Unit,
     onGrantDndAccess: () -> Unit,
@@ -89,32 +93,33 @@ fun SettingsScreen(
                 .fillMaxSize()
                 .widthIn(max = 680.dp)
                 .align(Alignment.TopCenter),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {
                 Column {
                     Text(
-                        text = "SYSTEM & AUTOMATION",
+                        text = "CONCIERGE & SYSTEM",
                         style = MaterialTheme.typography.labelSmall,
-                        color = ElectricPurple
+                        color = ChampagneGold
                     )
+                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "Settings & Auto Mode",
+                        text = "Settings",
                         style = MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = PlatinumIvory
                     )
                 }
             }
 
             // 1. Automatic Game Mode Controls
             item {
-                TacticalCard(glowAccent = TacticalCyan) {
+                TacticalCard(glowAccent = ChampagneGold) {
                     SectionHeader(
                         title = "Automatic Game Mode",
                         subtitle = "Auto-boost when launching games & restore on exit",
                         icon = Icons.Rounded.AutoMode,
-                        accentColor = if (config.autoGameModeEnabled) EmeraldOptimal else TacticalCyan,
+                        accentColor = if (config.autoGameModeEnabled) EmeraldOptimal else ChampagneGold,
                         trailing = {
                             Switch(
                                 checked = config.autoGameModeEnabled,
@@ -126,8 +131,8 @@ fun SettingsScreen(
                                     }
                                 },
                                 colors = SwitchDefaults.colors(
-                                    checkedThumbColor = MaterialTheme.colorScheme.background,
-                                    checkedTrackColor = EmeraldOptimal
+                                    checkedThumbColor = ObsidianBg,
+                                    checkedTrackColor = ChampagneGold
                                 ),
                                 modifier = Modifier.testTag("auto_game_mode_switch")
                             )
@@ -142,6 +147,13 @@ fun SettingsScreen(
                         onCheckedChange = onToggleDndOnBoost
                     )
                     SettingSwitchRow(
+                        title = "Wi-Fi Low-Latency Lock",
+                        subtitle = "Holds Android WIFI_MODE_FULL_LOW_LATENCY during boost",
+                        checked = config.wifiLowLatencyOnBoost,
+                        testTag = "toggle_wifi_low_latency",
+                        onCheckedChange = onToggleWifiLowLatency
+                    )
+                    SettingSwitchRow(
                         title = "Apply Profile Brightness",
                         subtitle = "Locks display brightness to profile target",
                         checked = config.lockBrightnessOnBoost,
@@ -149,8 +161,22 @@ fun SettingsScreen(
                         onCheckedChange = onToggleBrightnessLock
                     )
                     SettingSwitchRow(
+                        title = "Extend Screen Timeout (30m)",
+                        subtitle = "Prevents display sleep during long KvK rallies",
+                        checked = config.keepScreenAwakeOnBoost,
+                        testTag = "toggle_keep_screen_awake",
+                        onCheckedChange = onToggleKeepScreenAwake
+                    )
+                    SettingSwitchRow(
+                        title = "Lock Screen Rotation",
+                        subtitle = "Freezes orientation while Gaming Mode is engaged",
+                        checked = config.lockRotationOnBoost,
+                        testTag = "toggle_lock_rotation",
+                        onCheckedChange = onToggleLockRotation
+                    )
+                    SettingSwitchRow(
                         title = "Restore Settings on Exit",
-                        subtitle = "Reverts DND & brightness when exiting the game",
+                        subtitle = "Reverts DND, Wi-Fi lock, timeout & brightness on exit",
                         checked = config.restoreOnExit,
                         testTag = "toggle_restore_exit",
                         onCheckedChange = onToggleRestoreOnExit
@@ -165,7 +191,7 @@ fun SettingsScreen(
                         title = "Android Permissions",
                         subtitle = "No Root required — least-privilege access",
                         icon = Icons.Rounded.Security,
-                        accentColor = NeonBlue
+                        accentColor = PlatinumIvory
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     PermissionStatusRow(
@@ -175,7 +201,7 @@ fun SettingsScreen(
                         testTag = "grant_usage_access_button",
                         onGrantClick = onGrantUsageAccess
                     )
-                    HorizontalDivider(color = ObsidianBorder.copy(alpha = 0.5f))
+                    HorizontalDivider(color = GlassDivider)
                     PermissionStatusRow(
                         title = "Do Not Disturb Access",
                         description = "Toggles Priority Gaming Focus & restores on exit",
@@ -183,10 +209,10 @@ fun SettingsScreen(
                         testTag = "grant_dnd_access_button",
                         onGrantClick = onGrantDndAccess
                     )
-                    HorizontalDivider(color = ObsidianBorder.copy(alpha = 0.5f))
+                    HorizontalDivider(color = GlassDivider)
                     PermissionStatusRow(
                         title = "Modify System Settings",
-                        description = "Optional: applies & restores screen brightness",
+                        description = "Optional: applies & restores brightness, 30m timeout & rotation",
                         isGranted = perms.hasWriteSettings,
                         testTag = "grant_write_settings_button",
                         onGrantClick = onGrantWriteSettings
@@ -196,7 +222,7 @@ fun SettingsScreen(
 
             // 3. Xiaomi 14 & HyperOS Optimization
             item {
-                TacticalCard(glowAccent = ElectricPurple) {
+                TacticalCard(glowAccent = BurnishedBronze) {
                     SectionHeader(
                         title = if (uiState.telemetry.isXiaomiDevice) {
                             "Xiaomi / HyperOS Tuning"
@@ -206,7 +232,7 @@ fun SettingsScreen(
                         subtitle = uiState.telemetry.miuiOrHyperOsVersion
                             ?: "Snapdragon 8 Gen 3 & LTPO 120Hz tips",
                         icon = Icons.Rounded.PhoneAndroid,
-                        accentColor = ElectricPurple
+                        accentColor = BurnishedBronze
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
@@ -227,6 +253,8 @@ fun SettingsScreen(
                     ) {
                         OutlinedButton(
                             onClick = onOpenXiaomiGameTurbo,
+                            shape = RoundedCornerShape(50),
+                            border = BorderStroke(0.8.dp, GlassBorderSoft),
                             modifier = Modifier
                                 .weight(1f)
                                 .testTag("open_xiaomi_game_turbo_button")
@@ -237,6 +265,8 @@ fun SettingsScreen(
                         }
                         OutlinedButton(
                             onClick = onOpenDisplaySettings,
+                            shape = RoundedCornerShape(50),
+                            border = BorderStroke(0.8.dp, GlassBorderSoft),
                             modifier = Modifier
                                 .weight(1f)
                                 .testTag("open_display_settings_button")
@@ -251,10 +281,10 @@ fun SettingsScreen(
             item {
                 TacticalCard {
                     SectionHeader(
-                        title = "Gaming Session History",
+                        title = "Session Chronicle",
                         subtitle = "Logged automatically by Auto Game Mode",
                         icon = Icons.Rounded.History,
-                        accentColor = TacticalCyan,
+                        accentColor = ChampagneGold,
                         trailing = {
                             if (uiState.recentSessions.isNotEmpty()) {
                                 TextButton(onClick = onClearHistory) { Text("Clear") }
@@ -271,7 +301,7 @@ fun SettingsScreen(
                     } else {
                         val formatter = remember { SimpleDateFormat("MMM d, HH:mm", Locale.getDefault()) }
                         uiState.recentSessions.take(8).forEachIndexed { idx, session ->
-                            if (idx > 0) HorizontalDivider(color = ObsidianBorder.copy(alpha = 0.5f))
+                            if (idx > 0) HorizontalDivider(color = GlassDivider)
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -283,7 +313,7 @@ fun SettingsScreen(
                                     Text(
                                         text = session.gameName,
                                         style = MaterialTheme.typography.titleSmall,
-                                        color = MaterialTheme.colorScheme.onSurface
+                                        color = PlatinumIvory
                                     )
                                     Text(
                                         text = "${session.profileLabel} • ${formatter.format(Date(session.startedAtMs))}",
@@ -295,12 +325,12 @@ fun SettingsScreen(
                                     Text(
                                         text = "${session.durationMinutes} min",
                                         style = MaterialTheme.typography.labelMedium,
-                                        color = TacticalCyan
+                                        color = ChampagneGold
                                     )
                                     Text(
                                         text = "Peak ${String.format("%.1f°C", session.peakTempC)} • +${session.ramFreedMb}MB",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = ElectricPurple
+                                        color = BurnishedBronze
                                     )
                                 }
                             }
@@ -315,37 +345,26 @@ fun SettingsScreen(
                 }
             }
 
-            // 5. About Beta Build & Developer Credit
+            // 5. Atelier Build & Developer Signature Plaque
             item {
-                TacticalCard(glowAccent = ElectricPurple) {
+                TacticalCard(glowAccent = ChampagneGold) {
                     SectionHeader(
-                        title = "Build & Developer",
+                        title = "Atelier Signature",
                         subtitle = "Beta Version (${BuildConfig.VERSION_NAME})",
                         icon = Icons.Rounded.Code,
-                        accentColor = ElectricPurple,
+                        accentColor = ChampagneGold,
                         trailing = {
-                            Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = ElectricPurple.copy(alpha = 0.2f),
-                                border = BorderStroke(1.dp, ElectricPurple.copy(alpha = 0.5f))
-                            ) {
-                                Text(
-                                    text = "BETA",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = ElectricPurple,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                )
-                            }
+                            GlassBadge(text = "BETA", accentColor = ChampagneGold)
                         }
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
                         text = "Developer By Monster \uD83D\uDCA9",
                         style = MaterialTheme.typography.titleMedium,
-                        color = TacticalCyan
+                        color = ChampagneGold
                     )
                     Text(
-                        text = "RoK Booster • Android 14–16 & Rise of Kingdoms Edition",
+                        text = "RoK Booster • Noir Atelier & Rise of Kingdoms Edition",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 2.dp)
@@ -375,7 +394,7 @@ private fun SettingSwitchRow(
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface
+                color = PlatinumIvory
             )
             Text(
                 text = subtitle,
@@ -387,6 +406,10 @@ private fun SettingSwitchRow(
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = ObsidianBg,
+                checkedTrackColor = ChampagneGold
+            ),
             modifier = Modifier.testTag(testTag)
         )
     }

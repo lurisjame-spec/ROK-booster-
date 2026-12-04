@@ -7,12 +7,23 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Games
@@ -26,24 +37,27 @@ import androidx.compose.material.icons.rounded.MonitorHeart
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -61,10 +75,14 @@ import com.example.ui.screens.GamesScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.MonitorScreen
 import com.example.ui.screens.SettingsScreen
-import com.example.ui.theme.ElectricPurple
-import com.example.ui.theme.NeonBlue
+import com.example.ui.theme.BurnishedBronze
+import com.example.ui.theme.ChampagneGold
+import com.example.ui.theme.GlassBorderBright
+import com.example.ui.theme.GlassBorderSoft
+import com.example.ui.theme.GlassSurfaceElevated
+import com.example.ui.theme.GlassSurfaceTint
+import com.example.ui.theme.PlatinumIvory
 import com.example.ui.theme.RoKBoosterTheme
-import com.example.ui.theme.TacticalCyan
 import com.example.viewmodel.BoosterViewModel
 
 const val ROUTE_HOME = "home"
@@ -82,11 +100,11 @@ private data class NavDestinationItem(
 )
 
 private val TopLevelDestinations = listOf(
-    NavDestinationItem(ROUTE_HOME, "Home", Icons.Rounded.Home, Icons.Outlined.Home, TacticalCyan),
-    NavDestinationItem(ROUTE_GAMES, "Games", Icons.Rounded.Games, Icons.Outlined.Games, NeonBlue),
-    NavDestinationItem(ROUTE_BOOSTER, "Booster", Icons.Rounded.Bolt, Icons.Outlined.Bolt, ElectricPurple),
-    NavDestinationItem(ROUTE_MONITOR, "Monitor", Icons.Rounded.MonitorHeart, Icons.Outlined.MonitorHeart, TacticalCyan),
-    NavDestinationItem(ROUTE_SETTINGS, "Settings", Icons.Rounded.Settings, Icons.Outlined.Settings, ElectricPurple)
+    NavDestinationItem(ROUTE_HOME, "Home", Icons.Rounded.Home, Icons.Outlined.Home, ChampagneGold),
+    NavDestinationItem(ROUTE_GAMES, "Games", Icons.Rounded.Games, Icons.Outlined.Games, PlatinumIvory),
+    NavDestinationItem(ROUTE_BOOSTER, "Booster", Icons.Rounded.Bolt, Icons.Outlined.Bolt, ChampagneGold),
+    NavDestinationItem(ROUTE_MONITOR, "Monitor", Icons.Rounded.MonitorHeart, Icons.Outlined.MonitorHeart, PlatinumIvory),
+    NavDestinationItem(ROUTE_SETTINGS, "Settings", Icons.Rounded.Settings, Icons.Outlined.Settings, BurnishedBronze)
 )
 
 class MainActivity : ComponentActivity() {
@@ -146,37 +164,68 @@ fun RoKBoosterApp(
                 snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
                 bottomBar = {
                     if (!useNavRail) {
-                        NavigationBar(
-                            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
-                            tonalElevation = 8.dp
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .navigationBarsPadding()
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                            contentAlignment = Alignment.Center
                         ) {
-                            TopLevelDestinations.forEach { dest ->
-                                val selected = currentRoute == dest.route
-                                NavigationBarItem(
-                                    selected = selected,
-                                    onClick = { navigateTo(dest.route) },
-                                    icon = {
-                                        Icon(
-                                            imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                                            contentDescription = dest.label
-                                        )
-                                    },
-                                    label = {
-                                        Text(
-                                            text = dest.label,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    },
-                                    colors = NavigationBarItemDefaults.colors(
-                                        selectedIconColor = dest.accentColor,
-                                        selectedTextColor = dest.accentColor,
-                                        indicatorColor = dest.accentColor.copy(alpha = 0.16f),
-                                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                    ),
-                                    modifier = Modifier.testTag("nav_${dest.route}")
-                                )
+                            Surface(
+                                shape = RoundedCornerShape(28.dp),
+                                color = GlassSurfaceElevated,
+                                border = BorderStroke(
+                                    width = 0.9.dp,
+                                    brush = Brush.linearGradient(
+                                        listOf(GlassBorderBright.copy(alpha = 0.55f), GlassBorderSoft)
+                                    )
+                                ),
+                                shadowElevation = 16.dp,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .widthIn(max = 540.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 6.dp, vertical = 6.dp),
+                                    horizontalArrangement = Arrangement.SpaceEvenly,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    TopLevelDestinations.forEach { dest ->
+                                        val selected = currentRoute == dest.route
+                                        Column(
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.Center,
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .minimumInteractiveComponentSize()
+                                                .clip(RoundedCornerShape(22.dp))
+                                                .background(
+                                                    if (selected) dest.accentColor.copy(alpha = 0.13f) else Color.Transparent
+                                                )
+                                                .clickable { navigateTo(dest.route) }
+                                                .padding(vertical = 7.dp, horizontal = 4.dp)
+                                                .testTag("nav_${dest.route}")
+                                        ) {
+                                            Icon(
+                                                imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
+                                                contentDescription = dest.label,
+                                                tint = if (selected) dest.accentColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                            Text(
+                                                text = dest.label,
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                                ),
+                                                color = if (selected) dest.accentColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -189,7 +238,7 @@ fun RoKBoosterApp(
                 ) {
                     if (useNavRail) {
                         NavigationRail(
-                            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)
+                            containerColor = GlassSurfaceTint
                         ) {
                             TopLevelDestinations.forEach { dest ->
                                 val selected = currentRoute == dest.route
@@ -206,7 +255,7 @@ fun RoKBoosterApp(
                                     colors = NavigationRailItemDefaults.colors(
                                         selectedIconColor = dest.accentColor,
                                         selectedTextColor = dest.accentColor,
-                                        indicatorColor = dest.accentColor.copy(alpha = 0.16f),
+                                        indicatorColor = dest.accentColor.copy(alpha = 0.15f),
                                         unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                         unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
                                     ),
@@ -279,6 +328,7 @@ fun RoKBoosterApp(
                                     viewModel.launchSystemIntent(viewModel.getUsageAccessIntent())
                                 },
                                 onRefreshApps = viewModel::refreshBackgroundApps,
+                                onTrimAllBackgroundApps = viewModel::trimAllBackgroundApps,
                                 onCleanSafeCache = viewModel::cleanSafeCache,
                                 onRescanCache = viewModel::scanCache
                             )
@@ -294,6 +344,9 @@ fun RoKBoosterApp(
                                 onToggleAutoGameMode = viewModel::setAutoGameMode,
                                 onToggleDndOnBoost = viewModel::setDndOnBoost,
                                 onToggleBrightnessLock = viewModel::setBrightnessLock,
+                                onToggleWifiLowLatency = viewModel::setWifiLowLatencyOnBoost,
+                                onToggleKeepScreenAwake = viewModel::setKeepScreenAwakeOnBoost,
+                                onToggleLockRotation = viewModel::setLockRotationOnBoost,
                                 onToggleRestoreOnExit = viewModel::setRestoreOnExit,
                                 onGrantUsageAccess = {
                                     viewModel.launchSystemIntent(viewModel.getUsageAccessIntent())

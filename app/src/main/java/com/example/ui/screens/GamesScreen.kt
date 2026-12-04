@@ -25,19 +25,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.Games
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -55,7 +51,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
@@ -64,13 +59,17 @@ import com.example.model.GraphicsTier
 import com.example.model.LaunchableAppEntry
 import com.example.model.TrackedGame
 import com.example.ui.components.AppPackageIcon
-import com.example.ui.components.SectionHeader
+import com.example.ui.components.GlassBadge
+import com.example.ui.components.GlassChipPill
 import com.example.ui.components.TacticalCard
-import com.example.ui.theme.ElectricPurple
+import com.example.ui.theme.BurnishedBronze
+import com.example.ui.theme.ChampagneGold
+import com.example.ui.theme.GlassBorderSoft
+import com.example.ui.theme.GlassSurfaceBottom
+import com.example.ui.theme.GlassSurfaceElevated
 import com.example.ui.theme.ImperialGold
-import com.example.ui.theme.NeonBlue
-import com.example.ui.theme.ObsidianBorder
-import com.example.ui.theme.TacticalCyan
+import com.example.ui.theme.ObsidianBg
+import com.example.ui.theme.PlatinumIvory
 import com.example.viewmodel.BoosterUiState
 
 @Composable
@@ -99,10 +98,10 @@ fun GamesScreen(
                 .fillMaxSize()
                 .widthIn(max = 680.dp)
                 .align(Alignment.TopCenter),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Header
+            // Editorial Vault Header
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -111,38 +110,43 @@ fun GamesScreen(
                 ) {
                     Column {
                         Text(
-                            text = "GAMING DASHBOARD",
+                            text = "PRIVATE VAULT",
                             style = MaterialTheme.typography.labelSmall,
-                            color = TacticalCyan
+                            color = ChampagneGold
                         )
+                        Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = "Game Library & Profiles",
+                            text = "Game Library",
                             style = MaterialTheme.typography.headlineMedium,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = PlatinumIvory
                         )
                     }
-                    Button(
+                    Surface(
                         onClick = { showAddDialog = true },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = ElectricPurple,
-                            contentColor = MaterialTheme.colorScheme.onSurface
-                        ),
+                        shape = RoundedCornerShape(50),
+                        color = ChampagneGold.copy(alpha = 0.14f),
+                        border = BorderStroke(0.9.dp, ChampagneGold.copy(alpha = 0.65f)),
                         modifier = Modifier.testTag("add_game_button")
                     ) {
-                        Icon(Icons.Rounded.Add, contentDescription = "Add game", modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Add Game")
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(Icons.Rounded.Add, contentDescription = "Add game", tint = ChampagneGold, modifier = Modifier.size(18.dp))
+                            Text("Add Game", style = MaterialTheme.typography.labelLarge, color = PlatinumIvory)
+                        }
                     }
                 }
             }
 
-            // Special Featured Rise of Kingdoms Card
+            // Sovereign Rise of Kingdoms Monolith
             item {
-                TacticalCard(borderColor = ImperialGold.copy(alpha = 0.55f)) {
+                TacticalCard(borderColor = ImperialGold.copy(alpha = 0.58f)) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(140.dp)
+                            .height(136.dp)
                             .clip(MaterialTheme.shapes.small)
                     ) {
                         Image(
@@ -157,8 +161,8 @@ fun GamesScreen(
                                 .background(
                                     Brush.verticalGradient(
                                         listOf(
-                                            MaterialTheme.colorScheme.background.copy(alpha = 0.25f),
-                                            MaterialTheme.colorScheme.background.copy(alpha = 0.92f)
+                                            ObsidianBg.copy(alpha = 0.22f),
+                                            ObsidianBg.copy(alpha = 0.94f)
                                         )
                                     )
                                 )
@@ -166,77 +170,64 @@ fun GamesScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(12.dp),
+                                .padding(14.dp),
                             verticalAlignment = Alignment.Bottom,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             AppPackageIcon(
                                 packageName = rokGame?.packageName ?: "com.lilithgame.roc.gp",
                                 isPrimaryRok = true,
-                                size = 52.dp
+                                size = 50.dp
                             )
                             Column(modifier = Modifier.weight(1f)) {
-                                Surface(
-                                    shape = RoundedCornerShape(6.dp),
-                                    color = ImperialGold.copy(alpha = 0.22f)
-                                ) {
-                                    Text(
-                                        text = "PRIMARY TARGET",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                        color = ImperialGold,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                                    )
-                                }
+                                GlassBadge(text = "SOVEREIGN EDITION", accentColor = ImperialGold)
+                                Spacer(modifier = Modifier.height(4.dp))
                                 Text(
                                     text = "Rise of Kingdoms",
                                     style = MaterialTheme.typography.titleLarge,
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    color = PlatinumIvory
                                 )
                                 Text(
                                     text = buildString {
-                                        append(if (rokGame?.isInstalled == true) "Installed" else "Profile Ready")
+                                        append("${config.currentTier().title} • ${config.currentTargetHz()}Hz")
                                         if (uiState.permissions.hasUsageAccess && rokGame != null) {
-                                            append(" • Today ${rokGame.todayPlayMinutes}m • 7d ${rokGame.weekPlayMinutes}m")
+                                            append(" • ${rokGame.todayPlayMinutes}m today")
                                         }
                                     },
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Text(
-                        text = "Active Profile: ${config.activePlayMode.title} • ${config.currentTier().title} • ${config.currentTargetHz()}Hz",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = TacticalCyan
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
+
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(BattlePreset.entries) { preset ->
-                            FilterChip(
+                            GlassChipPill(
+                                text = preset.shortLabel,
                                 selected = config.activeBattlePreset == preset,
+                                accentColor = ChampagneGold,
                                 onClick = { onActivateBattleMode(activity, preset) },
-                                label = { Text(preset.shortLabel, style = MaterialTheme.typography.labelLarge) },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = ImperialGold.copy(alpha = 0.22f),
-                                    selectedLabelColor = ImperialGold
-                                ),
                                 modifier = Modifier.testTag("rok_chip_${preset.name.lowercase()}")
                             )
                         }
                     }
-                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Spacer(modifier = Modifier.height(14.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Button(
                             onClick = { rokGame?.let { onBoostAndLaunch(activity, it) } },
+                            shape = RoundedCornerShape(50),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = ImperialGold,
-                                contentColor = MaterialTheme.colorScheme.background
+                                contentColor = ObsidianBg
                             ),
                             modifier = Modifier
                                 .weight(1f)
@@ -244,29 +235,48 @@ fun GamesScreen(
                         ) {
                             Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text(if (rokGame?.isInstalled == true) "Quick Launch RoK" else "Apply & Test Boost")
+                            Text(if (rokGame?.isInstalled == true) "Launch RoK" else "Engage RoK")
                         }
-                        OutlinedButton(
+                        Surface(
                             onClick = onOpenRokTuning,
-                            border = BorderStroke(1.dp, ImperialGold.copy(alpha = 0.5f)),
+                            shape = RoundedCornerShape(50),
+                            color = GlassSurfaceBottom.copy(alpha = 0.06f),
+                            border = BorderStroke(0.9.dp, ChampagneGold.copy(alpha = 0.50f)),
                             modifier = Modifier.testTag("rok_customize_button")
                         ) {
-                            Icon(Icons.Rounded.Tune, contentDescription = null, tint = ImperialGold, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("Settings", color = ImperialGold)
+                            Row(
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(Icons.Rounded.Tune, contentDescription = "Tune RoK", tint = ChampagneGold, modifier = Modifier.size(16.dp))
+                                Text("Atelier", style = MaterialTheme.typography.labelLarge, color = ChampagneGold)
+                            }
                         }
                     }
                 }
             }
 
-            // Other Detected & Custom Games
+            // Curated Library Divider Header
             item {
-                SectionHeader(
-                    title = "Installed & Custom Games",
-                    subtitle = if (otherGames.isEmpty()) "Tap Add Game to include any installed app" else "${otherGames.size} games configured",
-                    icon = Icons.Rounded.Games,
-                    accentColor = NeonBlue
-                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 2.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Curated Collection",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = PlatinumIvory
+                    )
+                    Text(
+                        text = if (otherGames.isEmpty()) "0 TITLES" else "${otherGames.size} TITLES",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = ChampagneGold
+                    )
+                }
             }
 
             if (otherGames.isEmpty()) {
@@ -282,16 +292,16 @@ fun GamesScreen(
                             Icon(
                                 imageVector = Icons.Rounded.Shield,
                                 contentDescription = null,
-                                tint = ElectricPurple,
-                                modifier = Modifier.size(36.dp)
+                                tint = ChampagneGold,
+                                modifier = Modifier.size(32.dp)
                             )
                             Text(
-                                text = "No extra games detected yet",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface
+                                text = "Your vault awaits additional titles",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = PlatinumIvory
                             )
                             Text(
-                                text = "Tap 'Add Game' above to pick any installed game or app and assign a custom graphics & refresh-rate profile.",
+                                text = "Select Add Game above to craft a bespoke graphics & refresh-rate profile for any game.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -300,94 +310,79 @@ fun GamesScreen(
                 }
             } else {
                 itemsIndexed(otherGames, key = { _, g -> g.packageName }) { idx, game ->
-                    TacticalCard(glowAccent = NeonBlue) {
+                    TacticalCard(glowAccent = BurnishedBronze, contentPadding = PaddingValues(14.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
+                            AppPackageIcon(
+                                packageName = game.packageName,
+                                isPrimaryRok = false,
+                                size = 46.dp
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = game.displayName,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = PlatinumIvory,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = buildString {
+                                        append("${game.graphicsTier.name.lowercase().replaceFirstChar { it.uppercase() }} • ${game.preferredHz}Hz")
+                                        if (uiState.permissions.hasUsageAccess && game.todayPlayMinutes > 0) {
+                                            append(" • ${game.todayPlayMinutes}m")
+                                        }
+                                    },
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = ChampagneGold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                modifier = Modifier.weight(1f)
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                AppPackageIcon(
-                                    packageName = game.packageName,
-                                    isPrimaryRok = false,
-                                    size = 46.dp
-                                )
-                                Column {
-                                    Text(
-                                        text = game.displayName,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = if (uiState.permissions.hasUsageAccess) {
-                                            "Today ${game.todayPlayMinutes}m • 7d ${game.weekPlayMinutes}m"
-                                        } else {
-                                            "${game.graphicsTier.title} • ${game.preferredHz}Hz"
-                                        },
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
+                                if (game.isUserAdded) {
+                                    IconButton(
+                                        onClick = { onRemoveGame(game) },
+                                        modifier = Modifier.testTag("remove_game_$idx")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.DeleteOutline,
+                                            contentDescription = "Remove ${game.displayName}",
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
                                 }
-                            }
-                            if (game.isUserAdded) {
                                 IconButton(
-                                    onClick = { onRemoveGame(game) },
-                                    modifier = Modifier.testTag("remove_game_$idx")
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.DeleteOutline,
-                                        contentDescription = "Remove ${game.displayName}",
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                        }
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = NeonBlue.copy(alpha = 0.14f)
-                            ) {
-                                Text(
-                                    text = "${game.graphicsTier.title} • ${game.preferredHz}Hz",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = TacticalCyan,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                                )
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedButton(
                                     onClick = { editingGame = game },
-                                    border = BorderStroke(1.dp, ObsidianBorder),
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                                     modifier = Modifier.testTag("edit_game_profile_$idx")
                                 ) {
-                                    Icon(Icons.Rounded.Tune, contentDescription = null, modifier = Modifier.size(15.dp))
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Settings", style = MaterialTheme.typography.labelSmall)
+                                    Icon(
+                                        imageVector = Icons.Rounded.Tune,
+                                        contentDescription = "Profile settings for ${game.displayName}",
+                                        tint = PlatinumIvory
+                                    )
                                 }
                                 Button(
                                     onClick = { onBoostAndLaunch(activity, game) },
+                                    shape = RoundedCornerShape(50),
                                     colors = ButtonDefaults.buttonColors(
-                                        containerColor = TacticalCyan,
-                                        contentColor = MaterialTheme.colorScheme.background
+                                        containerColor = ChampagneGold,
+                                        contentColor = ObsidianBg
                                     ),
-                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
                                     modifier = Modifier.testTag("launch_game_$idx")
                                 ) {
                                     Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Launch", style = MaterialTheme.typography.labelLarge)
+                                    Text("Play", style = MaterialTheme.typography.labelLarge)
                                 }
                             }
                         }
@@ -441,7 +436,9 @@ private fun AddGameDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Add Game or App") },
+        containerColor = GlassSurfaceElevated,
+        shape = MaterialTheme.shapes.large,
+        title = { Text("Add to Vault") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
@@ -449,13 +446,14 @@ private fun AddGameDialog(
                     onValueChange = { query = it },
                     label = { Text("Search installed apps") },
                     singleLine = true,
+                    shape = MaterialTheme.shapes.small,
                     modifier = Modifier.fillMaxWidth()
                 )
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(260.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     if (filtered.isEmpty()) {
                         item {
@@ -469,7 +467,8 @@ private fun AddGameDialog(
                         items(filtered) { entry ->
                             Surface(
                                 shape = MaterialTheme.shapes.small,
-                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                color = GlassSurfaceBottom.copy(alpha = 0.08f),
+                                border = BorderStroke(0.8.dp, GlassBorderSoft),
                                 onClick = { onSelectApp(entry) },
                                 modifier = Modifier.fillMaxWidth()
                             ) {
@@ -487,7 +486,9 @@ private fun AddGameDialog(
                                         Text(
                                             text = entry.displayName,
                                             style = MaterialTheme.typography.titleSmall,
-                                            color = MaterialTheme.colorScheme.onSurface
+                                            color = PlatinumIvory,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                         Text(
                                             text = entry.packageName,
@@ -498,7 +499,7 @@ private fun AddGameDialog(
                                         )
                                     }
                                     if (entry.isDetectedGame) {
-                                        Text("GAME", style = MaterialTheme.typography.labelSmall, color = TacticalCyan)
+                                        GlassBadge(text = "GAME", accentColor = ChampagneGold)
                                     }
                                 }
                             }
@@ -525,50 +526,48 @@ private fun EditGameProfileDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("${game.displayName} Optimization") },
+        containerColor = GlassSurfaceElevated,
+        shape = MaterialTheme.shapes.large,
+        title = { Text("${game.displayName} Calibration") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Graphics Profile", style = MaterialTheme.typography.titleSmall)
+                Text("Graphics Tier", style = MaterialTheme.typography.titleSmall)
                 GraphicsTier.entries.forEach { tier ->
+                    val selected = selectedTier == tier
                     Surface(
                         shape = MaterialTheme.shapes.small,
-                        color = if (selectedTier == tier) {
-                            TacticalCyan.copy(alpha = 0.2f)
-                        } else {
-                            MaterialTheme.colorScheme.surfaceVariant
-                        },
+                        color = if (selected) ChampagneGold.copy(alpha = 0.16f) else GlassSurfaceBottom.copy(alpha = 0.06f),
+                        border = BorderStroke(0.9.dp, if (selected) ChampagneGold.copy(alpha = 0.72f) else GlassBorderSoft),
                         onClick = { selectedTier = tier },
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
                             text = tier.title,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = if (selectedTier == tier) TacticalCyan else MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.padding(10.dp)
+                            color = if (selected) ChampagneGold else PlatinumIvory,
+                            modifier = Modifier.padding(12.dp)
                         )
                     }
                 }
-                Text("Target Refresh Rate", style = MaterialTheme.typography.titleSmall)
+                Text("Refresh Rate", style = MaterialTheme.typography.titleSmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     supportedHz.forEach { hz ->
-                        OutlinedButton(
-                            onClick = { selectedHz = hz },
-                            border = BorderStroke(
-                                1.dp,
-                                if (selectedHz == hz) ElectricPurple else ObsidianBorder
-                            ),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                contentColor = if (selectedHz == hz) ElectricPurple else MaterialTheme.colorScheme.onSurface
-                            )
-                        ) {
-                            Text("${hz}Hz")
-                        }
+                        GlassChipPill(
+                            text = "${hz}Hz",
+                            selected = selectedHz == hz,
+                            accentColor = ChampagneGold,
+                            onClick = { selectedHz = hz }
+                        )
                     }
                 }
             }
         },
         confirmButton = {
-            Button(onClick = { onSave(selectedTier, selectedHz, game.battlePreset) }) {
+            Button(
+                onClick = { onSave(selectedTier, selectedHz, game.battlePreset) },
+                shape = RoundedCornerShape(50),
+                colors = ButtonDefaults.buttonColors(containerColor = ChampagneGold, contentColor = ObsidianBg)
+            ) {
                 Text("Save")
             }
         },

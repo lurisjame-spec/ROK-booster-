@@ -3,7 +3,6 @@ package com.example.ui.screens
 import android.app.Activity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,21 +18,23 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.DisplaySettings
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Thermostat
 import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -49,22 +50,25 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.ui.components.AppPackageIcon
 import com.example.ui.components.CircularTelemetryMeter
 import com.example.ui.components.CyberBoostReactor
-import com.example.ui.components.SectionHeader
+import com.example.ui.components.GlassBadge
 import com.example.ui.components.TacticalCard
-import com.example.ui.components.VitalMetricTile
 import com.example.ui.theme.AmberWarm
+import com.example.ui.theme.BurnishedBronze
+import com.example.ui.theme.ChampagneGold
 import com.example.ui.theme.CrimsonAlert
-import com.example.ui.theme.ElectricPurple
 import com.example.ui.theme.EmeraldOptimal
+import com.example.ui.theme.GlassBorderSoft
+import com.example.ui.theme.GlassDivider
+import com.example.ui.theme.GlassSurfaceBottom
+import com.example.ui.theme.GlassSurfaceTint
 import com.example.ui.theme.ImperialGold
-import com.example.ui.theme.NeonBlue
-import com.example.ui.theme.TacticalCyan
+import com.example.ui.theme.ObsidianBg
+import com.example.ui.theme.PlatinumIvory
 import com.example.viewmodel.BoosterUiState
 
 @Composable
@@ -86,16 +90,22 @@ fun HomeScreen(
     val config = uiState.rokConfig
     val rokGame = uiState.trackedGames.firstOrNull { it.isPrimaryRok }
 
+    val statusColor = when {
+        telemetry.thermalStatusLevel >= 3 || telemetry.batteryTempC >= 43f -> CrimsonAlert
+        telemetry.isPowerSaveMode || telemetry.thermalStatusLevel == 2 -> AmberWarm
+        else -> EmeraldOptimal
+    }
+
     Box(modifier = modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 680.dp)
                 .align(Alignment.TopCenter),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Top Gaming HUD Header
+            // 1. Editorial Luxury Masthead
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -103,77 +113,39 @@ fun HomeScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text(
-                                text = "ROK BOOSTER // CYBER HUD",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = TacticalCyan
-                            )
-                            Surface(
-                                shape = RoundedCornerShape(4.dp),
-                                color = ElectricPurple.copy(alpha = 0.22f),
-                                border = BorderStroke(1.dp, ElectricPurple.copy(alpha = 0.6f))
-                            ) {
-                                Text(
-                                    text = "BETA",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = ElectricPurple,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
-                                )
-                            }
-                        }
                         Text(
-                            text = telemetry.deviceModel.ifBlank { "Android Gaming Rig" },
+                            text = "ROK ATELIER • BETA",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = ChampagneGold
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "RoK Booster",
                             style = MaterialTheme.typography.headlineMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            color = PlatinumIvory
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "${telemetry.deviceModel.ifBlank { "Flagship Rig" }} • Developer By Monster \uD83D\uDCA9",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                        Text(
-                            text = "Beta Version • Developer By Monster \uD83D\uDCA9",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(bottom = 4.dp)
-                        )
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            val statusColor = when {
-                                telemetry.thermalStatusLevel >= 3 || telemetry.batteryTempC >= 43f -> CrimsonAlert
-                                telemetry.isPowerSaveMode || telemetry.thermalStatusLevel == 2 -> AmberWarm
-                                else -> EmeraldOptimal
-                            }
-                            Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = statusColor.copy(alpha = 0.16f),
-                                border = BorderStroke(1.dp, statusColor.copy(alpha = 0.45f))
-                            ) {
-                                Text(
-                                    text = telemetry.performanceStatus,
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = statusColor,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                )
-                            }
-                        }
                     }
 
                     Column(horizontalAlignment = Alignment.End) {
-                        Text(
-                            text = if (uiState.globalStats.gamingModeActive) "MODE ON" else "STANDBY",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (uiState.globalStats.gamingModeActive) TacticalCyan else MaterialTheme.colorScheme.onSurfaceVariant
+                        GlassBadge(
+                            text = if (uiState.globalStats.gamingModeActive) "ENGAGED" else "STANDBY",
+                            accentColor = if (uiState.globalStats.gamingModeActive) EmeraldOptimal else ChampagneGold
                         )
+                        Spacer(modifier = Modifier.height(4.dp))
                         Switch(
                             checked = uiState.globalStats.gamingModeActive,
                             onCheckedChange = { onToggleGamingMode(activity, it) },
                             colors = SwitchDefaults.colors(
-                                checkedThumbColor = MaterialTheme.colorScheme.background,
-                                checkedTrackColor = TacticalCyan
+                                checkedThumbColor = ObsidianBg,
+                                checkedTrackColor = ChampagneGold
                             ),
                             modifier = Modifier.testTag("gaming_mode_switch")
                         )
@@ -181,17 +153,12 @@ fun HomeScreen(
                 }
             }
 
-            // Battery Saver Warning
+            // Battery Saver Notice (only when active)
             if (telemetry.isPowerSaveMode) {
                 item {
-                    Surface(
-                        shape = MaterialTheme.shapes.small,
-                        color = AmberWarm.copy(alpha = 0.14f),
-                        border = BorderStroke(1.dp, AmberWarm.copy(alpha = 0.45f)),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
+                    TacticalCard(borderColor = AmberWarm.copy(alpha = 0.55f), contentPadding = PaddingValues(14.dp)) {
                         Row(
-                            modifier = Modifier.padding(12.dp),
+                            modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
@@ -203,12 +170,12 @@ fun HomeScreen(
                                 Icon(Icons.Rounded.WarningAmber, contentDescription = null, tint = AmberWarm)
                                 Column {
                                     Text(
-                                        text = "Battery Saver Active",
+                                        text = "Power Saver Active",
                                         style = MaterialTheme.typography.titleSmall,
                                         color = AmberWarm
                                     )
                                     Text(
-                                        text = "Throttles CPU & caps display to 60Hz.",
+                                        text = "Throttles clocks & 60Hz display.",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -216,18 +183,20 @@ fun HomeScreen(
                             }
                             OutlinedButton(
                                 onClick = onOpenBatterySettings,
+                                shape = RoundedCornerShape(50),
+                                border = BorderStroke(0.9.dp, AmberWarm.copy(alpha = 0.6f)),
                                 modifier = Modifier.testTag("disable_battery_saver_button")
                             ) {
-                                Text("Adjust")
+                                Text("Adjust", color = AmberWarm)
                             }
                         }
                     }
                 }
             }
 
-            // Centerpiece Large Animated One-Tap BOOST Button
+            // 2. Centerpiece Haute Horology Boost Chronograph
             item {
-                TacticalCard(glowAccent = TacticalCyan) {
+                TacticalCard(glowAccent = ChampagneGold) {
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalAlignment = Alignment.CenterHorizontally
@@ -238,37 +207,76 @@ fun HomeScreen(
                             ramUsagePercent = telemetry.ramUsagePercent,
                             onClick = { onBoostClick(activity) }
                         )
-                        Spacer(modifier = Modifier.height(10.dp))
+                        Spacer(modifier = Modifier.height(12.dp))
                         Text(
                             text = "${config.activePlayMode.title} • ${config.currentTier().title} • ${config.currentTargetHz()}Hz",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Spacer(modifier = Modifier.height(6.dp))
+                        Spacer(modifier = Modifier.height(10.dp))
+                        val readinessScore = telemetry.calculateReadinessScore()
+                        val readinessAccent = when {
+                            readinessScore >= 80 -> EmeraldOptimal
+                            readinessScore >= 55 -> ChampagneGold
+                            else -> AmberWarm
+                        }
                         Row(
-                            horizontalArrangement = Arrangement.spacedBy(16.dp)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = "Boosts: ${uiState.globalStats.totalBoostCount}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = TacticalCyan
+                            GlassBadge(
+                                text = "Readiness $readinessScore%",
+                                accentColor = readinessAccent
                             )
-                            Text(
-                                text = "Reclaimed: ${uiState.globalStats.totalRamFreedMb} MB",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = ElectricPurple
+                            GlassBadge(
+                                text = telemetry.networkPingMs?.let { ping ->
+                                    if (telemetry.wifiLowLatencyActive) "${ping}ms • Low-Latency" else "${ping}ms Ping"
+                                } ?: telemetry.networkTypeLabel,
+                                accentColor = if (telemetry.wifiLowLatencyActive) EmeraldOptimal else PlatinumIvory
                             )
+                            GlassBadge(
+                                text = "${uiState.globalStats.totalBoostCount} Boosts",
+                                accentColor = ChampagneGold
+                            )
+                        }
+
+                        telemetry.readinessAdvice()?.let { advice ->
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = AmberWarm.copy(alpha = 0.08f),
+                                border = BorderStroke(0.8.dp, AmberWarm.copy(alpha = 0.36f)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.WarningAmber,
+                                        contentDescription = null,
+                                        tint = AmberWarm,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = advice,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = PlatinumIvory
+                                    )
+                                }
+                            }
                         }
 
                         AnimatedVisibility(visible = uiState.lastBoostResult != null) {
                             uiState.lastBoostResult?.let { result ->
                                 Surface(
                                     shape = MaterialTheme.shapes.small,
-                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-                                    border = BorderStroke(1.dp, EmeraldOptimal.copy(alpha = 0.35f)),
+                                    color = GlassSurfaceBottom.copy(alpha = 0.06f),
+                                    border = BorderStroke(0.8.dp, EmeraldOptimal.copy(alpha = 0.38f)),
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(top = 12.dp)
+                                        .padding(top = 14.dp)
                                 ) {
                                     Column(
                                         modifier = Modifier.padding(12.dp),
@@ -285,7 +293,7 @@ fun HomeScreen(
                                                 modifier = Modifier.size(16.dp)
                                             )
                                             Text(
-                                                text = "Boost Telemetry Report",
+                                                text = "Calibration Complete",
                                                 style = MaterialTheme.typography.titleSmall,
                                                 color = EmeraldOptimal
                                             )
@@ -305,16 +313,9 @@ fun HomeScreen(
                 }
             }
 
-            // Circular Performance Meters + Thermal / FPS / Refresh Rate Vitals
+            // 3. Precision 3-Subdial Telemetry Instrument
             item {
-                TacticalCard(glowAccent = NeonBlue) {
-                    SectionHeader(
-                        title = "Performance Telemetry",
-                        subtitle = "Real-time RAM, Thermal, Refresh Rate & FPS",
-                        icon = Icons.Rounded.Speed,
-                        accentColor = TacticalCyan
-                    )
-                    Spacer(modifier = Modifier.height(14.dp))
+                TacticalCard(glowAccent = BurnishedBronze) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceEvenly
@@ -322,10 +323,10 @@ fun HomeScreen(
                         CircularTelemetryMeter(
                             progress = telemetry.ramUsagePercent / 100f,
                             valueText = "${telemetry.ramUsagePercent}%",
-                            label = "RAM Usage",
+                            label = "Memory",
                             subText = "${telemetry.ramAvailMb}MB free",
-                            accentColor = TacticalCyan,
-                            secondaryColor = NeonBlue
+                            accentColor = ChampagneGold,
+                            secondaryColor = PlatinumIvory
                         )
                         val primaryTemp = telemetry.cpuTempC ?: telemetry.batteryTempC
                         val tempColor = when {
@@ -336,72 +337,54 @@ fun HomeScreen(
                         CircularTelemetryMeter(
                             progress = ((primaryTemp - 20f) / 35f).coerceIn(0.1f, 1f),
                             valueText = String.format("%.1f°", primaryTemp),
-                            label = if (telemetry.cpuTempC != null) "CPU Temp" else "Device Temp",
+                            label = if (telemetry.cpuTempC != null) "CPU" else "Thermal",
                             subText = telemetry.thermalStatusLabel,
                             accentColor = tempColor,
-                            secondaryColor = ElectricPurple
+                            secondaryColor = ChampagneGold
                         )
                         val fpsRatio = (telemetry.renderFps.toFloat() / telemetry.maxSupportedHz.coerceAtLeast(60)).coerceIn(0f, 1f)
                         CircularTelemetryMeter(
                             progress = fpsRatio,
                             valueText = "${telemetry.renderFps}",
-                            label = "Live FPS",
-                            subText = "${telemetry.currentDisplayHz}Hz Panel",
-                            accentColor = ElectricPurple,
-                            secondaryColor = TacticalCyan
+                            label = "Frame Rate",
+                            subText = "${telemetry.currentDisplayHz}Hz",
+                            accentColor = PlatinumIvory,
+                            secondaryColor = ChampagneGold
                         )
                     }
 
                     Spacer(modifier = Modifier.height(14.dp))
+                    HorizontalDivider(color = GlassDivider)
+                    Spacer(modifier = Modifier.height(12.dp))
+
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        VitalMetricTile(
-                            label = "CPU Temp",
-                            value = telemetry.cpuTempC?.let { String.format("%.1f°C", it) } ?: telemetry.thermalStatusLabel,
-                            subValue = telemetry.cpuTempC?.let { telemetry.cpuTempSource } ?: "Thermal API (${telemetry.batteryTempC}°C bat)",
-                            icon = Icons.Rounded.Thermostat,
-                            accentColor = ElectricPurple,
-                            modifier = Modifier.weight(1f)
-                        )
-                        VitalMetricTile(
-                            label = "Device Temp",
-                            value = String.format("%.1f°C", telemetry.batteryTempC),
-                            subValue = "${telemetry.batteryLevel}% • ${if (telemetry.isCharging) "Charging" else "Battery"}",
-                            icon = Icons.Rounded.Thermostat,
-                            accentColor = if (telemetry.batteryTempC >= 41f) CrimsonAlert else EmeraldOptimal,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        VitalMetricTile(
-                            label = "Refresh Rate",
-                            value = "${telemetry.currentDisplayHz} Hz",
-                            subValue = "Panel Max: ${telemetry.maxSupportedHz} Hz",
+                        LuxurySpecLabel(
                             icon = Icons.Rounded.DisplaySettings,
-                            accentColor = TacticalCyan,
-                            modifier = Modifier.weight(1f)
+                            label = "${telemetry.currentDisplayHz}Hz / ${telemetry.maxSupportedHz}Hz",
+                            tint = ChampagneGold
                         )
-                        VitalMetricTile(
-                            label = "FPS Monitor",
-                            value = "${telemetry.renderFps} FPS",
-                            subValue = if (telemetry.frameTimeMs > 0f) String.format("%.1f ms/frame", telemetry.frameTimeMs) else "Choreographer",
-                            icon = Icons.Rounded.Speed,
-                            accentColor = NeonBlue,
-                            modifier = Modifier.weight(1f)
+                        LuxurySpecLabel(
+                            icon = Icons.Rounded.Wifi,
+                            label = telemetry.networkPingMs?.let { "${telemetry.networkTypeLabel} • ${it}ms" }
+                                ?: telemetry.networkTypeLabel,
+                            tint = if (telemetry.wifiLowLatencyActive) EmeraldOptimal else PlatinumIvory
+                        )
+                        LuxurySpecLabel(
+                            icon = Icons.Rounded.Thermostat,
+                            label = String.format("%.1f°C • %d%%", telemetry.batteryTempC, telemetry.batteryLevel),
+                            tint = statusColor
                         )
                     }
                 }
             }
 
-            // Special Rise of Kingdoms Quick Launch Banner
+            // 4. Sovereign Rise of Kingdoms Concierge Card
             item {
-                TacticalCard(borderColor = ImperialGold.copy(alpha = 0.45f)) {
+                TacticalCard(borderColor = ImperialGold.copy(alpha = 0.55f), contentPadding = PaddingValues(16.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -415,7 +398,7 @@ fun HomeScreen(
                             AppPackageIcon(
                                 packageName = rokGame?.packageName ?: "com.lilithgame.roc.gp",
                                 isPrimaryRok = true,
-                                size = 48.dp
+                                size = 46.dp
                             )
                             Column {
                                 Text(
@@ -432,88 +415,100 @@ fun HomeScreen(
                                 )
                             }
                         }
+                        Spacer(modifier = Modifier.width(8.dp))
                         Button(
                             onClick = { onLaunchRok(activity) },
+                            shape = RoundedCornerShape(50),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = ImperialGold,
-                                contentColor = MaterialTheme.colorScheme.background
+                                contentColor = ObsidianBg
                             ),
                             modifier = Modifier.testTag("boost_launch_rok_button")
                         ) {
                             Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text(if (rokGame?.isInstalled == true) "Launch" else "Boost")
+                            Text(if (rokGame?.isInstalled == true) "Launch" else "Engage")
                         }
                     }
                 }
             }
 
-            // Quick Access to All Optimization Tools
+            // 5. Minimalist Architectural Quick Dock
             item {
-                Text(
-                    text = "Quick Optimization Tools",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Spacer(modifier = Modifier.height(10.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    QuickToolTile(
-                        title = "RAM Boost",
-                        subtitle = "${telemetry.ramAvailMb} MB free",
-                        icon = Icons.Rounded.Memory,
-                        accent = TacticalCyan,
-                        testTag = "quick_tool_ram",
-                        onClick = onNavigateToBooster,
-                        modifier = Modifier.weight(1f)
-                    )
-                    QuickToolTile(
-                        title = "Cache Clean",
-                        subtitle = "Safe wipe",
-                        icon = Icons.Rounded.CleaningServices,
-                        accent = EmeraldOptimal,
-                        testTag = "quick_tool_cache",
-                        onClick = onQuickCleanCache,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                Spacer(modifier = Modifier.height(10.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    QuickToolTile(
-                        title = "Battle Mode",
-                        subtitle = config.activeBattlePreset.shortLabel,
-                        icon = Icons.Rounded.LocalFireDepartment,
-                        accent = ElectricPurple,
-                        testTag = "quick_tool_battle",
-                        onClick = onNavigateToBooster,
-                        modifier = Modifier.weight(1f)
-                    )
-                    QuickToolTile(
-                        title = "Live Monitor",
-                        subtitle = "${telemetry.renderFps} FPS • ${telemetry.currentDisplayHz}Hz",
-                        icon = Icons.Rounded.Shield,
-                        accent = NeonBlue,
-                        testTag = "quick_tool_monitor",
-                        onClick = onNavigateToMonitor,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                Spacer(modifier = Modifier.height(8.dp))
-                OutlinedButton(
-                    onClick = onNavigateToGames,
-                    border = BorderStroke(1.dp, ElectricPurple.copy(alpha = 0.5f)),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("quick_all_games_button")
-                ) {
-                    Icon(Icons.Rounded.Bolt, contentDescription = null, tint = ElectricPurple, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Open Gaming Dashboard (${uiState.trackedGames.size} Games)", color = MaterialTheme.colorScheme.onSurface)
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        AtelierActionPad(
+                            title = "Memory",
+                            subtitle = "${telemetry.ramAvailMb} MB free",
+                            icon = Icons.Rounded.Memory,
+                            accent = ChampagneGold,
+                            testTag = "quick_tool_ram",
+                            onClick = onNavigateToBooster,
+                            modifier = Modifier.weight(1f)
+                        )
+                        AtelierActionPad(
+                            title = "Purge Cache",
+                            subtitle = "Safe wipe",
+                            icon = Icons.Rounded.CleaningServices,
+                            accent = EmeraldOptimal,
+                            testTag = "quick_tool_cache",
+                            onClick = onQuickCleanCache,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        AtelierActionPad(
+                            title = "Battle Mode",
+                            subtitle = config.activeBattlePreset.shortLabel,
+                            icon = Icons.Rounded.LocalFireDepartment,
+                            accent = BurnishedBronze,
+                            testTag = "quick_tool_battle",
+                            onClick = onNavigateToBooster,
+                            modifier = Modifier.weight(1f)
+                        )
+                        AtelierActionPad(
+                            title = "Telemetry",
+                            subtitle = "${telemetry.renderFps} FPS",
+                            icon = Icons.Rounded.Speed,
+                            accent = PlatinumIvory,
+                            testTag = "quick_tool_monitor",
+                            onClick = onNavigateToMonitor,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    Surface(
+                        onClick = onNavigateToGames,
+                        shape = RoundedCornerShape(50),
+                        color = GlassSurfaceTint,
+                        border = BorderStroke(0.9.dp, ChampagneGold.copy(alpha = 0.42f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("quick_all_games_button")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(vertical = 13.dp, horizontal = 18.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Private Game Vault (${uiState.trackedGames.size})",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = PlatinumIvory
+                            )
+                            Icon(
+                                imageVector = Icons.Rounded.ArrowForward,
+                                contentDescription = "Open game vault",
+                                tint = ChampagneGold,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -521,7 +516,27 @@ fun HomeScreen(
 }
 
 @Composable
-private fun QuickToolTile(
+private fun LuxurySpecLabel(
+    icon: ImageVector,
+    label: String,
+    tint: Color
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(14.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+private fun AtelierActionPad(
     title: String,
     subtitle: String,
     icon: ImageVector,
@@ -535,24 +550,25 @@ private fun QuickToolTile(
             .clickable(onClick = onClick)
             .testTag(testTag),
         shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
+        color = GlassSurfaceTint,
         border = BorderStroke(
-            1.dp,
-            Brush.linearGradient(listOf(accent.copy(alpha = 0.45f), MaterialTheme.colorScheme.outline))
+            0.85.dp,
+            Brush.linearGradient(listOf(accent.copy(alpha = 0.40f), GlassBorderSoft))
         )
     ) {
         Row(
             modifier = Modifier.padding(14.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = accent.copy(alpha = 0.15f),
+                shape = CircleShape,
+                color = accent.copy(alpha = 0.12f),
+                border = BorderStroke(0.7.dp, accent.copy(alpha = 0.35f)),
                 modifier = Modifier.size(38.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Icon(icon, contentDescription = title, tint = accent, modifier = Modifier.size(20.dp))
+                    Icon(icon, contentDescription = title, tint = accent, modifier = Modifier.size(18.dp))
                 }
             }
             Column {

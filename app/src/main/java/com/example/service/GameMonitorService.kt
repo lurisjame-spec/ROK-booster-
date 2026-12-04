@@ -12,6 +12,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import com.example.MainActivity
 import com.example.R
@@ -75,6 +76,7 @@ class GameMonitorService : Service() {
     private var sessionPeakTempC: Float = 0f
     private var sessionRamFreedMb: Long = 0L
     private var nonGameTicks = 0
+    private var thermalAlertDispatched = false
 
     override fun onCreate() {
         super.onCreate()
@@ -154,6 +156,9 @@ class GameMonitorService : Service() {
                                     targetHz = hz,
                                     enableDnd = config.enableDndOnBoost,
                                     lockBrightness = config.lockBrightnessOnBoost,
+                                    wifiLowLatency = config.wifiLowLatencyOnBoost,
+                                    keepScreenAwake = config.keepScreenAwakeOnBoost,
+                                    lockRotation = config.lockRotationOnBoost,
                                     protectedPackages = trackedMap.keys
                                 )
 
@@ -167,6 +172,7 @@ class GameMonitorService : Service() {
                                 sessionStartMs = now
                                 sessionRamFreedMb = boostResult.ramFreedMb
                                 sessionPeakTempC = telemetryMonitor.readSnapshot().batteryTempC
+                                thermalAlertDispatched = false
 
                                 repository.recordBoost(boostResult.ramFreedMb, now)
                                 updateNotification(
@@ -174,11 +180,17 @@ class GameMonitorService : Service() {
                                     "$activeProfileLabel • Freed ${boostResult.ramFreedMb} MB"
                                 )
                             } else {
-                                // Still gaming: sample peak temp
-                                val currentTemp = telemetryMonitor.readSnapshot().batteryTempC
-                                if (currentTemp > sessionPeakTempC) {
-                                    sessionPeakTempC = currentTemp
+                                // Still gaming: sample peak temp & Thermal Guardian
+                                val snap = telemetryMonitor.readSnapshot()
+                                if (snap.batteryTempC > sessionPeakTempC) {
+                                    sessionPeakTempC = snap.batteryTempC
                                 }
+                                checkThermalGuardian(
+                                    gameName = activeGameName ?: matchedGame.displayName,
+                                    tempC = snap.batteryTempC,
+                                    thermalLevel = snap.thermalStatusLevel,
+                                    thresholdC = config.activeBattlePreset.thermalAlertC
+                                )
                             }
                         } else if (activeGamePkg != null && foregroundPkg != packageName) {
                             // User switched away from the game
@@ -188,11 +200,17 @@ class GameMonitorService : Service() {
                             }
                         }
                     } else if (activeGamePkg != null) {
-                        // Sample peak temperature even if no new activity resume event fired
-                        val currentTemp = telemetryMonitor.readSnapshot().batteryTempC
-                        if (currentTemp > sessionPeakTempC) {
-                            sessionPeakTempC = currentTemp
+                        // Sample peak temperature & Thermal Guardian even if no new resume event fired
+                        val snap = telemetryMonitor.readSnapshot()
+                        if (snap.batteryTempC > sessionPeakTempC) {
+                            sessionPeakTempC = snap.batteryTempC
                         }
+                        checkThermalGuardian(
+                            gameName = activeGameName ?: "Game",
+                            tempC = snap.batteryTempC,
+                            thermalLevel = snap.thermalStatusLevel,
+                            thresholdC = config.activeBattlePreset.thermalAlertC
+                        )
                     }
                 }
                 delay(3_000L)
@@ -224,10 +242,35 @@ class GameMonitorService : Service() {
         activeGamePkg = null
         activeGameName = null
         nonGameTicks = 0
+        thermalAlertDispatched = false
         updateNotification(
             "Auto Game Mode Armed",
             "Previous settings restored • Ready for next game"
         )
+    }
+
+    private fun checkThermalGuardian(
+        gameName: String,
+        tempC: Float,
+        thermalLevel: Int,
+        thresholdC: Float
+    ) {
+        val isHot = tempC >= thresholdC ||
+            (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+                thermalLevel >= PowerManager.THERMAL_STATUS_SEVERE)
+        if (isHot && !thermalAlertDispatched) {
+            thermalAlertDispatched = true
+            updateNotification(
+                "Thermal Alert ${String.format("%.1f", tempC)}°C • $gameName",
+                "Step down to 60Hz or unplug charger to avoid frame throttling"
+            )
+        } else if (!isHot && thermalAlertDispatched && tempC <= thresholdC - 1.5f) {
+            thermalAlertDispatched = false
+            updateNotification(
+                "Boost Active: $gameName",
+                "$activeProfileLabel • Thermal stabilized (${String.format("%.1f", tempC)}°C)"
+            )
+        }
     }
 
     private fun detectLatestForegroundPackage(startMs: Long, endMs: Long): String? {
@@ -255,6 +298,8 @@ class GameMonitorService : Service() {
         if (activeGamePkg != null) {
             optimizer.restorePreviousSettings()
             activeGamePkg = null
+        } else {
+            optimizer.releaseWifiLock()
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             stopForeground(STOP_FOREGROUND_REMOVE)
