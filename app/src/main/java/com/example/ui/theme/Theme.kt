@@ -8,17 +8,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
-private val LuxuryAtelierColorScheme = darkColorScheme(
-    primary = ChampagneGold,
-    onPrimary = ObsidianBg,
-    primaryContainer = ObsidianSurfaceHigh,
-    onPrimaryContainer = ChampagneGold,
-    secondary = BurnishedBronze,
-    onSecondary = ObsidianBg,
-    secondaryContainer = Color(0xFF231D15),
-    onSecondaryContainer = ChampagneGold,
-    tertiary = PlatinumIvory,
-    onTertiary = ObsidianBg,
+private val ControlCenterColorScheme = darkColorScheme(
+    primary = ElectricBlue,
+    onPrimary = Color(0xFF030712),
+    primaryContainer = Color(0xFF132240),
+    onPrimaryContainer = CobaltBright,
+    secondary = ElectricPurple,
+    onSecondary = Color(0xFF090514),
+    secondaryContainer = Color(0xFF1F1638),
+    onSecondaryContainer = VioletPulse,
+    tertiary = CyberCyan,
+    onTertiary = Color(0xFF031117),
     background = ObsidianBg,
     onBackground = TextPrimary,
     surface = ObsidianSurface,
@@ -36,10 +36,10 @@ private val LuxuryAtelierColorScheme = darkColorScheme(
 )
 
 val TacticalShapes = Shapes(
-    small = RoundedCornerShape(14.dp),
-    medium = RoundedCornerShape(22.dp),
-    large = RoundedCornerShape(28.dp),
-    extraLarge = RoundedCornerShape(32.dp)
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(18.dp),
+    large = RoundedCornerShape(24.dp),
+    extraLarge = RoundedCornerShape(28.dp)
 )
 
 @Composable
@@ -47,7 +47,7 @@ fun RoKBoosterTheme(
     content: @Composable () -> Unit
 ) {
     MaterialTheme(
-        colorScheme = LuxuryAtelierColorScheme,
+        colorScheme = ControlCenterColorScheme,
         typography = AppTypography,
         shapes = TacticalShapes,
         content = content

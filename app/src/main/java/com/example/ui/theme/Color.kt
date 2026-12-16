@@ -2,34 +2,43 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Noir Velvet & Smoked Obsidian Surfaces
-val ObsidianBg = Color(0xFF060608)
-val ObsidianSurface = Color(0xFF0C0C10)
-val ObsidianSurfaceHigh = Color(0xFF14141A)
-val ObsidianSurfaceHighest = Color(0xFF1D1C24)
+// True Dark AMOLED Surfaces & Smoked Slate Glass
+val ObsidianBg = Color(0xFF020408)
+val ObsidianSurface = Color(0xFF070B12)
+val ObsidianSurfaceHigh = Color(0xFF0E1524)
+val ObsidianSurfaceHighest = Color(0xFF162035)
 
-// Smoked Satin Glass Tokens
-val GlassSurfaceTop = Color(0x1FF7EFE0)
-val GlassSurfaceBottom = Color(0x07FFFFFF)
-val GlassSurfaceTint = Color(0xCC0E0E13)
-val GlassSurfaceElevated = Color(0xE8131319)
-val GlassBorderBright = Color(0x6BE5C27A)
-val GlassBorderSoft = Color(0x1FEBE3D5)
-val GlassDivider = Color(0x16EBE3D5)
+// Futuristic Glass Layers (Subtle, Disciplined Edge Contrast)
+val GlassSurfaceTop = Color(0x2093C5FD)
+val GlassSurfaceBottom = Color(0x06FFFFFF)
+val GlassSurfaceTint = Color(0xCC090E18)
+val GlassSurfaceElevated = Color(0xEC0C1220)
+val GlassBorderBright = Color(0x5E60A5FA)
+val GlassBorderPurple = Color(0x5CA855F7)
+val GlassBorderSoft = Color(0x20CBD5E1)
+val GlassDivider = Color(0x1894A3B8)
 
-// Haute Horology Metallic Accents (Champagne Gold, Platinum Ivory, Burnished Bronze)
-val ChampagneGold = Color(0xFFE5C27A)
-val ChampagneGoldDeep = Color(0xFFB38D48)
-val PlatinumIvory = Color(0xFFF3EFE6)
-val BurnishedBronze = Color(0xFFC59B6D)
-val ImperialGold = ChampagneGold
+// Futuristic Blue / Purple Gaming Control Center Accents
+val ElectricBlue = Color(0xFF3B82F6)
+val CobaltBright = Color(0xFF60A5FA)
+val CyberCyan = Color(0xFF22D3EE)
+val ElectricPurple = Color(0xFF8B5CF6)
+val VioletPulse = Color(0xFFA855F7)
+val IndigoAccent = Color(0xFF6366F1)
 
-// Semantic Vitals (Understated Luxury Tones)
-val EmeraldOptimal = Color(0xFF46C493)
-val AmberWarm = Color(0xFFDF9B49)
-val CrimsonAlert = Color(0xFFDF5E5E)
+// Semantic Vitals
+val EmeraldOptimal = Color(0xFF10B981)
+val AmberWarm = Color(0xFFF59E0B)
+val CrimsonAlert = Color(0xFFEF4444)
 
 // Typography Neutrals
-val TextPrimary = Color(0xFFF5F1E8)
-val TextSecondary = Color(0xFFA7A196)
-val TextMuted = Color(0xFF6B665D)
+val TextPrimary = Color(0xFFF1F5F9)
+val TextSecondary = Color(0xFF94A3B8)
+val TextMuted = Color(0xFF64748B)
+
+// Compatibility aliases for smooth migration across modules
+val ChampagneGold = CobaltBright
+val ChampagneGoldDeep = ElectricBlue
+val PlatinumIvory = TextPrimary
+val BurnishedBronze = VioletPulse
+val ImperialGold = CobaltBright

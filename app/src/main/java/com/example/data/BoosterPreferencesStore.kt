@@ -5,12 +5,14 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.model.BattlePreset
 import com.example.model.GraphicsTier
+import com.example.model.PowerProfile
 import com.example.model.RokPlayMode
 import com.example.model.RokProfileConfig
 import kotlinx.coroutines.flow.Flow
@@ -31,12 +33,15 @@ class BoosterPreferencesStore(private val context: Context) {
 
     private object Keys {
         val GAMING_MODE_ACTIVE = booleanPreferencesKey("gaming_mode_active")
+        val POWER_PROFILE = stringPreferencesKey("power_profile")
         val ACTIVE_PLAY_MODE = stringPreferencesKey("active_play_mode")
         val NORMAL_TIER = stringPreferencesKey("normal_tier")
         val NORMAL_TARGET_HZ = intPreferencesKey("normal_target_hz")
         val BATTLE_TIER = stringPreferencesKey("battle_tier")
         val BATTLE_TARGET_HZ = intPreferencesKey("battle_target_hz")
         val ACTIVE_BATTLE_PRESET = stringPreferencesKey("active_battle_preset")
+        val PREFERRED_RESOLUTION = stringPreferencesKey("preferred_resolution")
+        val THERMAL_WARNING_THRESHOLD_C = floatPreferencesKey("thermal_warning_threshold_c")
         val ENABLE_DND_ON_BOOST = booleanPreferencesKey("enable_dnd_on_boost")
         val LOCK_BRIGHTNESS_ON_BOOST = booleanPreferencesKey("lock_brightness_on_boost")
         val WIFI_LOW_LATENCY_ON_BOOST = booleanPreferencesKey("wifi_low_latency_on_boost")
@@ -49,31 +54,36 @@ class BoosterPreferencesStore(private val context: Context) {
         val LAST_BOOST_TIMESTAMP_MS = longPreferencesKey("last_boost_timestamp_ms")
     }
 
-    val rokConfigFlow: Flow<RokProfileConfig> = context.boosterDataStore.data.map { prefs ->
-        RokProfileConfig(
-            activePlayMode = prefs[Keys.ACTIVE_PLAY_MODE]?.let {
-                runCatching { RokPlayMode.valueOf(it) }.getOrNull()
-            } ?: RokPlayMode.LARGE_BATTLE,
-            normalTier = prefs[Keys.NORMAL_TIER]?.let {
-                runCatching { GraphicsTier.valueOf(it) }.getOrNull()
-            } ?: GraphicsTier.BALANCED,
-            normalTargetHz = prefs[Keys.NORMAL_TARGET_HZ] ?: 90,
-            battleTier = prefs[Keys.BATTLE_TIER]?.let {
-                runCatching { GraphicsTier.valueOf(it) }.getOrNull()
-            } ?: GraphicsTier.HIGH,
-            battleTargetHz = prefs[Keys.BATTLE_TARGET_HZ] ?: 120,
-            activeBattlePreset = prefs[Keys.ACTIVE_BATTLE_PRESET]?.let {
-                runCatching { BattlePreset.valueOf(it) }.getOrNull()
-            } ?: BattlePreset.KVK,
-            enableDndOnBoost = prefs[Keys.ENABLE_DND_ON_BOOST] ?: true,
-            lockBrightnessOnBoost = prefs[Keys.LOCK_BRIGHTNESS_ON_BOOST] ?: false,
-            wifiLowLatencyOnBoost = prefs[Keys.WIFI_LOW_LATENCY_ON_BOOST] ?: true,
-            keepScreenAwakeOnBoost = prefs[Keys.KEEP_SCREEN_AWAKE_ON_BOOST] ?: true,
-            lockRotationOnBoost = prefs[Keys.LOCK_ROTATION_ON_BOOST] ?: false,
-            restoreOnExit = prefs[Keys.RESTORE_ON_EXIT] ?: true,
-            autoGameModeEnabled = prefs[Keys.AUTO_GAME_MODE_ENABLED] ?: false
-        )
-    }
+    private fun decodeConfig(prefs: Preferences): RokProfileConfig = RokProfileConfig(
+        powerProfile = prefs[Keys.POWER_PROFILE]?.let {
+            runCatching { PowerProfile.valueOf(it) }.getOrNull()
+        } ?: PowerProfile.GAMING_POWER,
+        activePlayMode = prefs[Keys.ACTIVE_PLAY_MODE]?.let {
+            runCatching { RokPlayMode.valueOf(it) }.getOrNull()
+        } ?: RokPlayMode.LARGE_BATTLE,
+        normalTier = prefs[Keys.NORMAL_TIER]?.let {
+            runCatching { GraphicsTier.valueOf(it) }.getOrNull()
+        } ?: GraphicsTier.BALANCED,
+        normalTargetHz = prefs[Keys.NORMAL_TARGET_HZ] ?: 90,
+        battleTier = prefs[Keys.BATTLE_TIER]?.let {
+            runCatching { GraphicsTier.valueOf(it) }.getOrNull()
+        } ?: GraphicsTier.HIGH,
+        battleTargetHz = prefs[Keys.BATTLE_TARGET_HZ] ?: 120,
+        activeBattlePreset = prefs[Keys.ACTIVE_BATTLE_PRESET]?.let {
+            runCatching { BattlePreset.valueOf(it) }.getOrNull()
+        } ?: BattlePreset.KVK,
+        preferredResolutionLabel = prefs[Keys.PREFERRED_RESOLUTION],
+        thermalWarningThresholdC = prefs[Keys.THERMAL_WARNING_THRESHOLD_C] ?: 42.0f,
+        enableDndOnBoost = prefs[Keys.ENABLE_DND_ON_BOOST] ?: true,
+        lockBrightnessOnBoost = prefs[Keys.LOCK_BRIGHTNESS_ON_BOOST] ?: false,
+        wifiLowLatencyOnBoost = prefs[Keys.WIFI_LOW_LATENCY_ON_BOOST] ?: true,
+        keepScreenAwakeOnBoost = prefs[Keys.KEEP_SCREEN_AWAKE_ON_BOOST] ?: true,
+        lockRotationOnBoost = prefs[Keys.LOCK_ROTATION_ON_BOOST] ?: false,
+        restoreOnExit = prefs[Keys.RESTORE_ON_EXIT] ?: true,
+        autoGameModeEnabled = prefs[Keys.AUTO_GAME_MODE_ENABLED] ?: false
+    )
+
+    val rokConfigFlow: Flow<RokProfileConfig> = context.boosterDataStore.data.map(::decodeConfig)
 
     val globalStatsFlow: Flow<GlobalBoostStats> = context.boosterDataStore.data.map { prefs ->
         GlobalBoostStats(
@@ -86,36 +96,21 @@ class BoosterPreferencesStore(private val context: Context) {
 
     suspend fun updateRokConfig(transform: (RokProfileConfig) -> RokProfileConfig) {
         context.boosterDataStore.edit { prefs ->
-            val current = RokProfileConfig(
-                activePlayMode = prefs[Keys.ACTIVE_PLAY_MODE]?.let {
-                    runCatching { RokPlayMode.valueOf(it) }.getOrNull()
-                } ?: RokPlayMode.LARGE_BATTLE,
-                normalTier = prefs[Keys.NORMAL_TIER]?.let {
-                    runCatching { GraphicsTier.valueOf(it) }.getOrNull()
-                } ?: GraphicsTier.BALANCED,
-                normalTargetHz = prefs[Keys.NORMAL_TARGET_HZ] ?: 90,
-                battleTier = prefs[Keys.BATTLE_TIER]?.let {
-                    runCatching { GraphicsTier.valueOf(it) }.getOrNull()
-                } ?: GraphicsTier.HIGH,
-                battleTargetHz = prefs[Keys.BATTLE_TARGET_HZ] ?: 120,
-                activeBattlePreset = prefs[Keys.ACTIVE_BATTLE_PRESET]?.let {
-                    runCatching { BattlePreset.valueOf(it) }.getOrNull()
-                } ?: BattlePreset.KVK,
-                enableDndOnBoost = prefs[Keys.ENABLE_DND_ON_BOOST] ?: true,
-                lockBrightnessOnBoost = prefs[Keys.LOCK_BRIGHTNESS_ON_BOOST] ?: false,
-                wifiLowLatencyOnBoost = prefs[Keys.WIFI_LOW_LATENCY_ON_BOOST] ?: true,
-                keepScreenAwakeOnBoost = prefs[Keys.KEEP_SCREEN_AWAKE_ON_BOOST] ?: true,
-                lockRotationOnBoost = prefs[Keys.LOCK_ROTATION_ON_BOOST] ?: false,
-                restoreOnExit = prefs[Keys.RESTORE_ON_EXIT] ?: true,
-                autoGameModeEnabled = prefs[Keys.AUTO_GAME_MODE_ENABLED] ?: false
-            )
+            val current = decodeConfig(prefs)
             val updated = transform(current)
+            prefs[Keys.POWER_PROFILE] = updated.powerProfile.name
             prefs[Keys.ACTIVE_PLAY_MODE] = updated.activePlayMode.name
             prefs[Keys.NORMAL_TIER] = updated.normalTier.name
             prefs[Keys.NORMAL_TARGET_HZ] = updated.normalTargetHz
             prefs[Keys.BATTLE_TIER] = updated.battleTier.name
             prefs[Keys.BATTLE_TARGET_HZ] = updated.battleTargetHz
             prefs[Keys.ACTIVE_BATTLE_PRESET] = updated.activeBattlePreset.name
+            if (updated.preferredResolutionLabel != null) {
+                prefs[Keys.PREFERRED_RESOLUTION] = updated.preferredResolutionLabel
+            } else {
+                prefs.remove(Keys.PREFERRED_RESOLUTION)
+            }
+            prefs[Keys.THERMAL_WARNING_THRESHOLD_C] = updated.thermalWarningThresholdC
             prefs[Keys.ENABLE_DND_ON_BOOST] = updated.enableDndOnBoost
             prefs[Keys.LOCK_BRIGHTNESS_ON_BOOST] = updated.lockBrightnessOnBoost
             prefs[Keys.WIFI_LOW_LATENCY_ON_BOOST] = updated.wifiLowLatencyOnBoost

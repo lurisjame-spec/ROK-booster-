@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Thermostat
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -43,17 +44,22 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.BuildConfig
 import com.example.ui.components.GlassBadge
+import com.example.ui.components.GlassChipPill
 import com.example.ui.components.PermissionStatusRow
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.TacticalCard
 import com.example.ui.components.TransparencyNoticeCard
-import com.example.ui.theme.BurnishedBronze
-import com.example.ui.theme.ChampagneGold
+import com.example.ui.theme.AmberWarm
+import com.example.ui.theme.CobaltBright
+import com.example.ui.theme.CyberCyan
+import com.example.ui.theme.ElectricBlue
+import com.example.ui.theme.ElectricPurple
 import com.example.ui.theme.EmeraldOptimal
 import com.example.ui.theme.GlassBorderSoft
 import com.example.ui.theme.GlassDivider
 import com.example.ui.theme.ObsidianBg
-import com.example.ui.theme.PlatinumIvory
+import com.example.ui.theme.TextPrimary
+import com.example.ui.theme.VioletPulse
 import com.example.viewmodel.BoosterUiState
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -69,16 +75,18 @@ fun SettingsScreen(
     onToggleKeepScreenAwake: (Boolean) -> Unit,
     onToggleLockRotation: (Boolean) -> Unit,
     onToggleRestoreOnExit: (Boolean) -> Unit,
+    onSelectThermalThreshold: (Float) -> Unit,
     onGrantUsageAccess: () -> Unit,
     onGrantDndAccess: () -> Unit,
     onGrantWriteSettings: () -> Unit,
-    onOpenXiaomiGameTurbo: () -> Unit,
+    onOpenOemGameSuite: () -> Unit,
     onOpenDisplaySettings: () -> Unit,
     onClearHistory: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val config = uiState.rokConfig
     val perms = uiState.permissions
+    val oem = uiState.oemGuide
 
     val notificationLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
@@ -91,35 +99,26 @@ fun SettingsScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 680.dp)
+                .widthIn(max = 700.dp)
                 .align(Alignment.TopCenter),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             item {
                 Column {
-                    Text(
-                        text = "CONCIERGE & SYSTEM",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = ChampagneGold
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = "Settings",
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = PlatinumIvory
-                    )
+                    Text("SYSTEM & AUTOMATION", style = MaterialTheme.typography.labelSmall, color = CobaltBright)
+                    Text("Settings", style = MaterialTheme.typography.headlineMedium, color = TextPrimary)
                 }
             }
 
-            // 1. Automatic Game Mode Controls
+            // 1. Automatic Game Mode & Boost Actions
             item {
-                TacticalCard(glowAccent = ChampagneGold) {
+                TacticalCard(glowAccent = ElectricBlue) {
                     SectionHeader(
                         title = "Automatic Game Mode",
                         subtitle = "Auto-boost when launching games & restore on exit",
                         icon = Icons.Rounded.AutoMode,
-                        accentColor = if (config.autoGameModeEnabled) EmeraldOptimal else ChampagneGold,
+                        accentColor = if (config.autoGameModeEnabled) EmeraldOptimal else CobaltBright,
                         trailing = {
                             Switch(
                                 checked = config.autoGameModeEnabled,
@@ -130,10 +129,7 @@ fun SettingsScreen(
                                         onToggleAutoGameMode(enable)
                                     }
                                 },
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = ObsidianBg,
-                                    checkedTrackColor = ChampagneGold
-                                ),
+                                colors = SwitchDefaults.colors(checkedThumbColor = ObsidianBg, checkedTrackColor = ElectricBlue),
                                 modifier = Modifier.testTag("auto_game_mode_switch")
                             )
                         }
@@ -141,7 +137,7 @@ fun SettingsScreen(
                     Spacer(modifier = Modifier.height(10.dp))
                     SettingSwitchRow(
                         title = "Do Not Disturb on Boost",
-                        subtitle = "Silence distracting alerts during KvK & matches",
+                        subtitle = "Silences distracting banners & alerts during gameplay",
                         checked = config.enableDndOnBoost,
                         testTag = "toggle_dnd_boost",
                         onCheckedChange = onToggleDndOnBoost
@@ -155,28 +151,28 @@ fun SettingsScreen(
                     )
                     SettingSwitchRow(
                         title = "Apply Profile Brightness",
-                        subtitle = "Locks display brightness to profile target",
+                        subtitle = "Sets display brightness to active Power Profile target",
                         checked = config.lockBrightnessOnBoost,
                         testTag = "toggle_brightness_lock",
                         onCheckedChange = onToggleBrightnessLock
                     )
                     SettingSwitchRow(
                         title = "Extend Screen Timeout (30m)",
-                        subtitle = "Prevents display sleep during long KvK rallies",
+                        subtitle = "Prevents screen dim/sleep during long sessions",
                         checked = config.keepScreenAwakeOnBoost,
                         testTag = "toggle_keep_screen_awake",
                         onCheckedChange = onToggleKeepScreenAwake
                     )
                     SettingSwitchRow(
                         title = "Lock Screen Rotation",
-                        subtitle = "Freezes orientation while Gaming Mode is engaged",
+                        subtitle = "Freezes orientation while Gaming Mode is active",
                         checked = config.lockRotationOnBoost,
                         testTag = "toggle_lock_rotation",
                         onCheckedChange = onToggleLockRotation
                     )
                     SettingSwitchRow(
                         title = "Restore Settings on Exit",
-                        subtitle = "Reverts DND, Wi-Fi lock, timeout & brightness on exit",
+                        subtitle = "Reverts DND, Wi-Fi lock, timeout & brightness on game exit",
                         checked = config.restoreOnExit,
                         testTag = "toggle_restore_exit",
                         onCheckedChange = onToggleRestoreOnExit
@@ -184,14 +180,37 @@ fun SettingsScreen(
                 }
             }
 
-            // 2. Permissions Readiness
+            // 2. Thermal Alert Threshold
+            item {
+                TacticalCard(glowAccent = AmberWarm) {
+                    SectionHeader(
+                        title = "Thermal Warning Threshold",
+                        subtitle = "Alerts in Auto Game Mode when battery hits ${config.thermalWarningThresholdC.toInt()}°C",
+                        icon = Icons.Rounded.Thermostat,
+                        accentColor = AmberWarm
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(40f, 41f, 42f, 44f).forEach { threshold ->
+                            GlassChipPill(
+                                text = "${threshold.toInt()}°C",
+                                selected = config.thermalWarningThresholdC == threshold,
+                                accentColor = AmberWarm,
+                                onClick = { onSelectThermalThreshold(threshold) }
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 3. Permissions Readiness
             item {
                 TacticalCard {
                     SectionHeader(
                         title = "Android Permissions",
                         subtitle = "No Root required — least-privilege access",
                         icon = Icons.Rounded.Security,
-                        accentColor = PlatinumIvory
+                        accentColor = CyberCyan
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     PermissionStatusRow(
@@ -220,71 +239,63 @@ fun SettingsScreen(
                 }
             }
 
-            // 3. Xiaomi 14 & HyperOS Optimization
+            // 4. Multi-OEM Compatibility Guide (Xiaomi, Samsung, OnePlus, OPPO, vivo, realme, Pixel)
             item {
-                TacticalCard(glowAccent = BurnishedBronze) {
+                TacticalCard(glowAccent = ElectricPurple) {
                     SectionHeader(
-                        title = if (uiState.telemetry.isXiaomiDevice) {
-                            "Xiaomi / HyperOS Tuning"
-                        } else {
-                            "Xiaomi 14 & HyperOS Guide"
-                        },
-                        subtitle = uiState.telemetry.miuiOrHyperOsVersion
-                            ?: "Snapdragon 8 Gen 3 & LTPO 120Hz tips",
+                        title = "${oem.manufacturerName} • ${oem.osSkin}",
+                        subtitle = "Device-specific non-root optimization tips",
                         icon = Icons.Rounded.PhoneAndroid,
-                        accentColor = BurnishedBronze
+                        accentColor = VioletPulse
                     )
                     Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = "• HyperOS Battery: Set RoK & RoK Booster to 'No restrictions' in App Battery Saver so Auto Game Mode stays active.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        text = "• Xiaomi 14 120Hz: Set Display > Refresh Rate > Custom > 120Hz and enable RoK inside Game Turbo.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 4.dp)
-                    )
+                    oem.tips.forEach { tip ->
+                        Text(
+                            text = "• $tip",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(vertical = 2.dp)
+                        )
+                    }
                     Spacer(modifier = Modifier.height(10.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         OutlinedButton(
-                            onClick = onOpenXiaomiGameTurbo,
-                            shape = RoundedCornerShape(50),
-                            border = BorderStroke(0.8.dp, GlassBorderSoft),
+                            onClick = onOpenOemGameSuite,
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(0.8.dp, VioletPulse.copy(alpha = 0.55f)),
                             modifier = Modifier
                                 .weight(1f)
-                                .testTag("open_xiaomi_game_turbo_button")
+                                .testTag("open_oem_game_suite_button")
                         ) {
                             Icon(Icons.Rounded.Settings, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Game Turbo")
+                            Text(oem.gameSuiteName, maxLines = 1)
                         }
                         OutlinedButton(
                             onClick = onOpenDisplaySettings,
-                            shape = RoundedCornerShape(50),
+                            shape = RoundedCornerShape(12.dp),
                             border = BorderStroke(0.8.dp, GlassBorderSoft),
                             modifier = Modifier
                                 .weight(1f)
                                 .testTag("open_display_settings_button")
                         ) {
-                            Text("Display Hz")
+                            Text("Display Hz", maxLines = 1)
                         }
                     }
                 }
             }
 
-            // 4. Boosted Session History & Non-Root Transparency
+            // 5. Recent Sessions & Non-Root Disclosure
             item {
                 TacticalCard {
                     SectionHeader(
                         title = "Session Chronicle",
-                        subtitle = "Logged automatically by Auto Game Mode",
+                        subtitle = "${uiState.recentSessions.size} logged sessions",
                         icon = Icons.Rounded.History,
-                        accentColor = ChampagneGold,
+                        accentColor = CobaltBright,
                         trailing = {
                             if (uiState.recentSessions.isNotEmpty()) {
                                 TextButton(onClick = onClearHistory) { Text("Clear") }
@@ -294,77 +305,66 @@ fun SettingsScreen(
                     Spacer(modifier = Modifier.height(8.dp))
                     if (uiState.recentSessions.isEmpty()) {
                         Text(
-                            text = "No sessions recorded yet. Enable Automatic Game Mode and launch a tracked game to record duration, RAM reclaimed, and peak temperature.",
+                            text = "No sessions recorded yet. Enable Automatic Game Mode or use the Session Timer in Tools.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     } else {
                         val formatter = remember { SimpleDateFormat("MMM d, HH:mm", Locale.getDefault()) }
-                        uiState.recentSessions.take(8).forEachIndexed { idx, session ->
+                        uiState.recentSessions.take(4).forEachIndexed { idx, session ->
                             if (idx > 0) HorizontalDivider(color = GlassDivider)
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(vertical = 8.dp),
+                                    .padding(vertical = 7.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = session.gameName,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        color = PlatinumIvory
-                                    )
+                                    Text(session.gameName, style = MaterialTheme.typography.titleSmall, color = TextPrimary)
                                     Text(
                                         text = "${session.profileLabel} • ${formatter.format(Date(session.startedAtMs))}",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
-                                Column(horizontalAlignment = Alignment.End) {
-                                    Text(
-                                        text = "${session.durationMinutes} min",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = ChampagneGold
-                                    )
-                                    Text(
-                                        text = "Peak ${String.format("%.1f°C", session.peakTempC)} • +${session.ramFreedMb}MB",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = BurnishedBronze
-                                    )
-                                }
+                                Text(
+                                    text = "${session.durationMinutes}m • ${String.format("%.1f°C", session.peakTempC)}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = CobaltBright
+                                )
                             }
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
                     TransparencyNoticeCard(
-                        title = "Root & Android Security Disclosure",
-                        body = "CPU/GPU overclocking, kernel voltage control, and overwriting other apps' private cache folders require Root or OEM system privileges. RoK Booster executes only real, safe Android 14–16 optimizations."
+                        title = "Root & Play Policy Transparency",
+                        body = "CPU/GPU overclocking, kernel governors, and silent DNS/cache modification of other apps require Root or OEM system signatures. RoK Booster executes only real, safe Android 10–16 optimizations."
                     )
                 }
             }
 
-            // 5. Atelier Build & Developer Signature Plaque
+            // 6. Developer Signature Plaque
             item {
-                TacticalCard(glowAccent = ChampagneGold) {
+                TacticalCard(glowAccent = ElectricBlue) {
                     SectionHeader(
-                        title = "Atelier Signature",
+                        title = "Build Signature",
                         subtitle = "Beta Version (${BuildConfig.VERSION_NAME})",
                         icon = Icons.Rounded.Code,
-                        accentColor = ChampagneGold,
+                        accentColor = CobaltBright,
                         trailing = {
-                            GlassBadge(text = "BETA", accentColor = ChampagneGold)
+                            GlassBadge(text = "BETA", accentColor = CyberCyan)
                         }
                     )
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         text = "Developer By Monster \uD83D\uDCA9",
                         style = MaterialTheme.typography.titleMedium,
-                        color = ChampagneGold
+                        color = CobaltBright
                     )
                     Text(
-                        text = "RoK Booster • Noir Atelier & Rise of Kingdoms Edition",
+                        text = "RoK Booster • All-in-One Gaming Control Center",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 2.dp)
@@ -391,25 +391,14 @@ private fun SettingSwitchRow(
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleSmall,
-                color = PlatinumIvory
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Text(title, style = MaterialTheme.typography.titleSmall, color = TextPrimary)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Spacer(modifier = Modifier.width(8.dp))
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = ObsidianBg,
-                checkedTrackColor = ChampagneGold
-            ),
+            colors = SwitchDefaults.colors(checkedThumbColor = ObsidianBg, checkedTrackColor = ElectricBlue),
             modifier = Modifier.testTag(testTag)
         )
     }

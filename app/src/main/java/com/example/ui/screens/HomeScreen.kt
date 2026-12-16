@@ -18,15 +18,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CleaningServices
-import androidx.compose.material.icons.rounded.DisplaySettings
-import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Memory
+import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Thermostat
@@ -34,7 +34,6 @@ import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -43,32 +42,40 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.model.PowerProfile
+import com.example.model.TrackedGame
 import com.example.ui.components.AppPackageIcon
-import com.example.ui.components.CircularTelemetryMeter
 import com.example.ui.components.CyberBoostReactor
+import com.example.ui.components.FloatingHudOverlayDialog
 import com.example.ui.components.GlassBadge
+import com.example.ui.components.GlassChipPill
 import com.example.ui.components.TacticalCard
+import com.example.ui.components.VitalMetricTile
 import com.example.ui.theme.AmberWarm
-import com.example.ui.theme.BurnishedBronze
-import com.example.ui.theme.ChampagneGold
+import com.example.ui.theme.CobaltBright
 import com.example.ui.theme.CrimsonAlert
+import com.example.ui.theme.CyberCyan
+import com.example.ui.theme.ElectricBlue
+import com.example.ui.theme.ElectricPurple
 import com.example.ui.theme.EmeraldOptimal
 import com.example.ui.theme.GlassBorderSoft
-import com.example.ui.theme.GlassDivider
 import com.example.ui.theme.GlassSurfaceBottom
 import com.example.ui.theme.GlassSurfaceTint
-import com.example.ui.theme.ImperialGold
 import com.example.ui.theme.ObsidianBg
-import com.example.ui.theme.PlatinumIvory
+import com.example.ui.theme.TextPrimary
+import com.example.ui.theme.VioletPulse
 import com.example.viewmodel.BoosterUiState
 
 @Composable
@@ -76,11 +83,13 @@ fun HomeScreen(
     uiState: BoosterUiState,
     onBoostClick: (Activity?) -> Unit,
     onToggleGamingMode: (Activity?, Boolean) -> Unit,
-    onLaunchRok: (Activity?) -> Unit,
-    onNavigateToBooster: () -> Unit,
-    onNavigateToMonitor: () -> Unit,
+    onSelectPowerProfile: (Activity?, PowerProfile) -> Unit,
+    onLaunchGame: (Activity?, TrackedGame) -> Unit,
+    onTrimAll: () -> Unit,
+    onNavigateToPerformance: () -> Unit,
+    onNavigateToNetwork: () -> Unit,
+    onNavigateToTools: () -> Unit,
     onNavigateToGames: () -> Unit,
-    onQuickCleanCache: () -> Unit,
     onOpenBatterySettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -88,7 +97,9 @@ fun HomeScreen(
     val activity = context as? Activity
     val telemetry = uiState.telemetry
     val config = uiState.rokConfig
-    val rokGame = uiState.trackedGames.firstOrNull { it.isPrimaryRok }
+    val readinessScore = telemetry.calculateReadinessScore()
+
+    var showHudDialog by remember { mutableStateOf(false) }
 
     val statusColor = when {
         telemetry.thermalStatusLevel >= 3 || telemetry.batteryTempC >= 43f -> CrimsonAlert
@@ -100,12 +111,12 @@ fun HomeScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 680.dp)
+                .widthIn(max = 700.dp)
                 .align(Alignment.TopCenter),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // 1. Editorial Luxury Masthead
+            // 1. Control Center Header
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -114,19 +125,17 @@ fun HomeScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "ROK ATELIER • BETA",
+                            text = "GAMING CONTROL CENTER",
                             style = MaterialTheme.typography.labelSmall,
-                            color = ChampagneGold
+                            color = CobaltBright
                         )
-                        Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = "RoK Booster",
                             style = MaterialTheme.typography.headlineMedium,
-                            color = PlatinumIvory
+                            color = TextPrimary
                         )
-                        Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = "${telemetry.deviceModel.ifBlank { "Flagship Rig" }} • Developer By Monster \uD83D\uDCA9",
+                            text = "${telemetry.deviceManufacturer} ${telemetry.deviceModel} • ${telemetry.gpuInfo.renderer}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -134,18 +143,20 @@ fun HomeScreen(
                         )
                     }
 
-                    Column(horizontalAlignment = Alignment.End) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         GlassBadge(
                             text = if (uiState.globalStats.gamingModeActive) "ENGAGED" else "STANDBY",
-                            accentColor = if (uiState.globalStats.gamingModeActive) EmeraldOptimal else ChampagneGold
+                            accentColor = if (uiState.globalStats.gamingModeActive) EmeraldOptimal else CobaltBright
                         )
-                        Spacer(modifier = Modifier.height(4.dp))
                         Switch(
                             checked = uiState.globalStats.gamingModeActive,
                             onCheckedChange = { onToggleGamingMode(activity, it) },
                             colors = SwitchDefaults.colors(
                                 checkedThumbColor = ObsidianBg,
-                                checkedTrackColor = ChampagneGold
+                                checkedTrackColor = ElectricBlue
                             ),
                             modifier = Modifier.testTag("gaming_mode_switch")
                         )
@@ -153,10 +164,9 @@ fun HomeScreen(
                 }
             }
 
-            // Battery Saver Notice (only when active)
             if (telemetry.isPowerSaveMode) {
                 item {
-                    TacticalCard(borderColor = AmberWarm.copy(alpha = 0.55f), contentPadding = PaddingValues(14.dp)) {
+                    TacticalCard(borderColor = AmberWarm.copy(alpha = 0.55f), contentPadding = PaddingValues(13.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -169,22 +179,14 @@ fun HomeScreen(
                             ) {
                                 Icon(Icons.Rounded.WarningAmber, contentDescription = null, tint = AmberWarm)
                                 Column {
-                                    Text(
-                                        text = "Power Saver Active",
-                                        style = MaterialTheme.typography.titleSmall,
-                                        color = AmberWarm
-                                    )
-                                    Text(
-                                        text = "Throttles clocks & 60Hz display.",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
+                                    Text("System Battery Saver Active", style = MaterialTheme.typography.titleSmall, color = AmberWarm)
+                                    Text("Limits CPU clocks and high refresh rate.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
                             OutlinedButton(
                                 onClick = onOpenBatterySettings,
-                                shape = RoundedCornerShape(50),
-                                border = BorderStroke(0.9.dp, AmberWarm.copy(alpha = 0.6f)),
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(0.8.dp, AmberWarm.copy(alpha = 0.6f)),
                                 modifier = Modifier.testTag("disable_battery_saver_button")
                             ) {
                                 Text("Adjust", color = AmberWarm)
@@ -194,117 +196,117 @@ fun HomeScreen(
                 }
             }
 
-            // 2. Centerpiece Haute Horology Boost Chronograph
+            // 2. Hero Command Deck (Power Profile + Boost Core)
             item {
-                TacticalCard(glowAccent = ChampagneGold) {
-                    Column(
+                TacticalCard(glowAccent = ElectricBlue) {
+                    Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
+                        Text(
+                            text = "Power Mode",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = TextPrimary
+                        )
+                        GlassBadge(
+                            text = "Readiness $readinessScore%",
+                            accentColor = if (readinessScore >= 75) EmeraldOptimal else AmberWarm
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        PowerProfile.entries.forEach { profile ->
+                            GlassChipPill(
+                                text = profile.shortLabel,
+                                selected = config.powerProfile == profile,
+                                accentColor = if (profile == PowerProfile.GAMING_POWER) VioletPulse else ElectricBlue,
+                                onClick = { onSelectPowerProfile(activity, profile) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("power_profile_${profile.name.lowercase()}")
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                         CyberBoostReactor(
                             isBoosting = uiState.isBoosting,
                             isGamingModeActive = uiState.globalStats.gamingModeActive,
                             ramUsagePercent = telemetry.ramUsagePercent,
+                            readinessScore = readinessScore,
                             onClick = { onBoostClick(activity) }
                         )
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Text(
-                            text = "${config.activePlayMode.title} • ${config.currentTier().title} • ${config.currentTargetHz()}Hz",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(modifier = Modifier.height(10.dp))
-                        val readinessScore = telemetry.calculateReadinessScore()
-                        val readinessAccent = when {
-                            readinessScore >= 80 -> EmeraldOptimal
-                            readinessScore >= 55 -> ChampagneGold
-                            else -> AmberWarm
-                        }
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            GlassBadge(
-                                text = "Readiness $readinessScore%",
-                                accentColor = readinessAccent
-                            )
-                            GlassBadge(
-                                text = telemetry.networkPingMs?.let { ping ->
-                                    if (telemetry.wifiLowLatencyActive) "${ping}ms • Low-Latency" else "${ping}ms Ping"
-                                } ?: telemetry.networkTypeLabel,
-                                accentColor = if (telemetry.wifiLowLatencyActive) EmeraldOptimal else PlatinumIvory
-                            )
-                            GlassBadge(
-                                text = "${uiState.globalStats.totalBoostCount} Boosts",
-                                accentColor = ChampagneGold
-                            )
-                        }
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
 
-                        telemetry.readinessAdvice()?.let { advice ->
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = AmberWarm.copy(alpha = 0.08f),
-                                border = BorderStroke(0.8.dp, AmberWarm.copy(alpha = 0.36f)),
-                                modifier = Modifier.fillMaxWidth()
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        GlassBadge(
+                            text = "${config.currentTargetHz()}Hz • ${config.currentTier().name}",
+                            accentColor = CobaltBright
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        GlassBadge(
+                            text = telemetry.networkPingMs?.let { "${it}ms Ping" } ?: telemetry.networkTypeLabel,
+                            accentColor = if (telemetry.wifiLowLatencyActive) EmeraldOptimal else VioletPulse
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        GlassBadge(
+                            text = "${uiState.globalStats.totalBoostCount} Boosts",
+                            accentColor = CyberCyan
+                        )
+                    }
+
+                    telemetry.readinessAdvice()?.let { advice ->
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = AmberWarm.copy(alpha = 0.08f),
+                            border = BorderStroke(0.8.dp, AmberWarm.copy(alpha = 0.36f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.WarningAmber,
-                                        contentDescription = null,
-                                        tint = AmberWarm,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Text(
-                                        text = advice,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = PlatinumIvory
-                                    )
-                                }
+                                Icon(Icons.Rounded.WarningAmber, contentDescription = null, tint = AmberWarm, modifier = Modifier.size(16.dp))
+                                Text(advice, style = MaterialTheme.typography.bodySmall, color = TextPrimary)
                             }
                         }
+                    }
 
-                        AnimatedVisibility(visible = uiState.lastBoostResult != null) {
-                            uiState.lastBoostResult?.let { result ->
-                                Surface(
-                                    shape = MaterialTheme.shapes.small,
-                                    color = GlassSurfaceBottom.copy(alpha = 0.06f),
-                                    border = BorderStroke(0.8.dp, EmeraldOptimal.copy(alpha = 0.38f)),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(top = 14.dp)
+                    AnimatedVisibility(visible = uiState.lastBoostResult != null) {
+                        uiState.lastBoostResult?.let { result ->
+                            Surface(
+                                shape = MaterialTheme.shapes.small,
+                                color = GlassSurfaceBottom.copy(alpha = 0.06f),
+                                border = BorderStroke(0.8.dp, EmeraldOptimal.copy(alpha = 0.36f)),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 12.dp)
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(11.dp),
+                                    verticalArrangement = Arrangement.spacedBy(3.dp)
                                 ) {
-                                    Column(
-                                        modifier = Modifier.padding(12.dp),
-                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.CheckCircle,
-                                                contentDescription = null,
-                                                tint = EmeraldOptimal,
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                            Text(
-                                                text = "Calibration Complete",
-                                                style = MaterialTheme.typography.titleSmall,
-                                                color = EmeraldOptimal
-                                            )
-                                        }
-                                        result.summaryLines.forEach { line ->
-                                            Text(
-                                                text = "• $line",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
+                                        Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = EmeraldOptimal, modifier = Modifier.size(16.dp))
+                                        Text("Optimization Applied", style = MaterialTheme.typography.titleSmall, color = EmeraldOptimal)
+                                    }
+                                    result.summaryLines.take(4).forEach { line ->
+                                        Text("• $line", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 }
                             }
@@ -313,230 +315,185 @@ fun HomeScreen(
                 }
             }
 
-            // 3. Precision 3-Subdial Telemetry Instrument
-            item {
-                TacticalCard(glowAccent = BurnishedBronze) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceEvenly
-                    ) {
-                        CircularTelemetryMeter(
-                            progress = telemetry.ramUsagePercent / 100f,
-                            valueText = "${telemetry.ramUsagePercent}%",
-                            label = "Memory",
-                            subText = "${telemetry.ramAvailMb}MB free",
-                            accentColor = ChampagneGold,
-                            secondaryColor = PlatinumIvory
-                        )
-                        val primaryTemp = telemetry.cpuTempC ?: telemetry.batteryTempC
-                        val tempColor = when {
-                            primaryTemp >= 43f -> CrimsonAlert
-                            primaryTemp >= 39f -> AmberWarm
-                            else -> EmeraldOptimal
-                        }
-                        CircularTelemetryMeter(
-                            progress = ((primaryTemp - 20f) / 35f).coerceIn(0.1f, 1f),
-                            valueText = String.format("%.1f°", primaryTemp),
-                            label = if (telemetry.cpuTempC != null) "CPU" else "Thermal",
-                            subText = telemetry.thermalStatusLabel,
-                            accentColor = tempColor,
-                            secondaryColor = ChampagneGold
-                        )
-                        val fpsRatio = (telemetry.renderFps.toFloat() / telemetry.maxSupportedHz.coerceAtLeast(60)).coerceIn(0f, 1f)
-                        CircularTelemetryMeter(
-                            progress = fpsRatio,
-                            valueText = "${telemetry.renderFps}",
-                            label = "Frame Rate",
-                            subText = "${telemetry.currentDisplayHz}Hz",
-                            accentColor = PlatinumIvory,
-                            secondaryColor = ChampagneGold
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(14.dp))
-                    HorizontalDivider(color = GlassDivider)
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        LuxurySpecLabel(
-                            icon = Icons.Rounded.DisplaySettings,
-                            label = "${telemetry.currentDisplayHz}Hz / ${telemetry.maxSupportedHz}Hz",
-                            tint = ChampagneGold
-                        )
-                        LuxurySpecLabel(
-                            icon = Icons.Rounded.Wifi,
-                            label = telemetry.networkPingMs?.let { "${telemetry.networkTypeLabel} • ${it}ms" }
-                                ?: telemetry.networkTypeLabel,
-                            tint = if (telemetry.wifiLowLatencyActive) EmeraldOptimal else PlatinumIvory
-                        )
-                        LuxurySpecLabel(
-                            icon = Icons.Rounded.Thermostat,
-                            label = String.format("%.1f°C • %d%%", telemetry.batteryTempC, telemetry.batteryLevel),
-                            tint = statusColor
-                        )
-                    }
-                }
-            }
-
-            // 4. Sovereign Rise of Kingdoms Concierge Card
-            item {
-                TacticalCard(borderColor = ImperialGold.copy(alpha = 0.55f), contentPadding = PaddingValues(16.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            AppPackageIcon(
-                                packageName = rokGame?.packageName ?: "com.lilithgame.roc.gp",
-                                isPrimaryRok = true,
-                                size = 46.dp
-                            )
-                            Column {
-                                Text(
-                                    text = "Rise of Kingdoms",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = ImperialGold
-                                )
-                                Text(
-                                    text = "${config.activeBattlePreset.title} • ${config.currentTargetHz()}Hz",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Button(
-                            onClick = { onLaunchRok(activity) },
-                            shape = RoundedCornerShape(50),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = ImperialGold,
-                                contentColor = ObsidianBg
-                            ),
-                            modifier = Modifier.testTag("boost_launch_rok_button")
-                        ) {
-                            Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(if (rokGame?.isInstalled == true) "Launch" else "Engage")
-                        }
-                    }
-                }
-            }
-
-            // 5. Minimalist Architectural Quick Dock
+            // 3. Real-Time 4-Sensor Telemetry Matrix
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        AtelierActionPad(
-                            title = "Memory",
-                            subtitle = "${telemetry.ramAvailMb} MB free",
+                        VitalMetricTile(
+                            label = "RAM Memory",
+                            value = "${telemetry.ramUsagePercent}%",
+                            subValue = "${telemetry.ramAvailMb} MB free",
                             icon = Icons.Rounded.Memory,
-                            accent = ChampagneGold,
-                            testTag = "quick_tool_ram",
-                            onClick = onNavigateToBooster,
-                            modifier = Modifier.weight(1f)
+                            accentColor = ElectricBlue,
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable { onNavigateToPerformance() }
                         )
-                        AtelierActionPad(
-                            title = "Purge Cache",
-                            subtitle = "Safe wipe",
-                            icon = Icons.Rounded.CleaningServices,
-                            accent = EmeraldOptimal,
-                            testTag = "quick_tool_cache",
-                            onClick = onQuickCleanCache,
-                            modifier = Modifier.weight(1f)
+                        VitalMetricTile(
+                            label = "CPU / Load",
+                            value = telemetry.cpuUsagePercent?.let { "$it%" } ?: "${telemetry.cpuCoreCount} Cores",
+                            subValue = if (telemetry.cpuCoreFreqsMhz.isNotEmpty()) "${telemetry.cpuCoreFreqsMhz.max()} MHz peak" else telemetry.cpuSourceLabel,
+                            icon = Icons.Rounded.Speed,
+                            accentColor = VioletPulse,
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable { onNavigateToPerformance() }
                         )
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        AtelierActionPad(
-                            title = "Battle Mode",
-                            subtitle = config.activeBattlePreset.shortLabel,
-                            icon = Icons.Rounded.LocalFireDepartment,
-                            accent = BurnishedBronze,
-                            testTag = "quick_tool_battle",
-                            onClick = onNavigateToBooster,
-                            modifier = Modifier.weight(1f)
-                        )
-                        AtelierActionPad(
-                            title = "Telemetry",
-                            subtitle = "${telemetry.renderFps} FPS",
+                        VitalMetricTile(
+                            label = "Render FPS",
+                            value = "${telemetry.renderFps} FPS",
+                            subValue = "${telemetry.currentDisplayHz}Hz / ${telemetry.maxSupportedHz}Hz",
                             icon = Icons.Rounded.Speed,
-                            accent = PlatinumIvory,
-                            testTag = "quick_tool_monitor",
-                            onClick = onNavigateToMonitor,
-                            modifier = Modifier.weight(1f)
+                            accentColor = CyberCyan,
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable { onNavigateToPerformance() }
+                        )
+                        VitalMetricTile(
+                            label = "Thermal",
+                            value = String.format("%.1f °C", telemetry.cpuTempC ?: telemetry.batteryTempC),
+                            subValue = "${telemetry.thermalStatusLabel} • ${telemetry.batteryLevel}%",
+                            icon = Icons.Rounded.Thermostat,
+                            accentColor = statusColor,
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable { onNavigateToPerformance() }
                         )
                     }
-                    Surface(
-                        onClick = onNavigateToGames,
-                        shape = RoundedCornerShape(50),
-                        color = GlassSurfaceTint,
-                        border = BorderStroke(0.9.dp, ChampagneGold.copy(alpha = 0.42f)),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("quick_all_games_button")
+                }
+            }
+
+            // 4. Quick Launch Game Strip
+            item {
+                TacticalCard(glowAccent = ElectricPurple) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            modifier = Modifier.padding(vertical = 13.dp, horizontal = 18.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                        Column {
+                            Text("Quick Game Launcher", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                            Text("${uiState.trackedGames.size} games configured", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        OutlinedButton(
+                            onClick = onNavigateToGames,
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(0.8.dp, GlassBorderSoft),
+                            modifier = Modifier.testTag("quick_all_games_button")
                         ) {
-                            Text(
-                                text = "Private Game Vault (${uiState.trackedGames.size})",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = PlatinumIvory
-                            )
-                            Icon(
-                                imageVector = Icons.Rounded.ArrowForward,
-                                contentDescription = "Open game vault",
-                                tint = ChampagneGold,
-                                modifier = Modifier.size(18.dp)
-                            )
+                            Text("All Games")
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Icon(Icons.Rounded.ArrowForward, contentDescription = null, modifier = Modifier.size(15.dp))
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        itemsIndexed(uiState.trackedGames.take(6), key = { _, g -> g.packageName }) { idx, game ->
+                            Surface(
+                                shape = MaterialTheme.shapes.small,
+                                color = GlassSurfaceBottom.copy(alpha = 0.08f),
+                                border = BorderStroke(0.85.dp, if (game.isPrimaryRok) CobaltBright.copy(alpha = 0.55f) else GlassBorderSoft),
+                                modifier = Modifier.width(156.dp)
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(11.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        AppPackageIcon(packageName = game.packageName, isPrimaryRok = game.isPrimaryRok, size = 36.dp)
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(game.displayName, style = MaterialTheme.typography.titleSmall, color = TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            Text("${game.preferredHz}Hz", style = MaterialTheme.typography.labelSmall, color = CobaltBright)
+                                        }
+                                    }
+                                    Button(
+                                        onClick = { onLaunchGame(activity, game) },
+                                        shape = RoundedCornerShape(10.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = ElectricBlue, contentColor = ObsidianBg),
+                                        contentPadding = PaddingValues(vertical = 6.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .testTag("home_quick_launch_$idx")
+                                    ) {
+                                        Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(if (game.isInstalled) "Play" else "Boost", style = MaterialTheme.typography.labelLarge)
+                                    }
+                                }
+                            }
                         }
                     }
                 }
             }
+
+            // 5. Control Shortcuts
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    HomeUtilityPad(
+                        title = "Quick HUD",
+                        subtitle = "Floating panel",
+                        icon = Icons.Rounded.PictureInPictureAlt,
+                        accent = VioletPulse,
+                        testTag = "home_hud_button",
+                        onClick = { showHudDialog = true },
+                        modifier = Modifier.weight(1f)
+                    )
+                    HomeUtilityPad(
+                        title = "Network",
+                        subtitle = telemetry.networkPingMs?.let { "${it}ms ping" } ?: "Speed & DNS",
+                        icon = Icons.Rounded.Wifi,
+                        accent = CyberCyan,
+                        testTag = "home_network_button",
+                        onClick = onNavigateToNetwork,
+                        modifier = Modifier.weight(1f)
+                    )
+                    HomeUtilityPad(
+                        title = "Cleaner",
+                        subtitle = "Storage & Junk",
+                        icon = Icons.Rounded.CleaningServices,
+                        accent = EmeraldOptimal,
+                        testTag = "home_cleaner_button",
+                        onClick = onNavigateToTools,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
         }
     }
-}
 
-@Composable
-private fun LuxurySpecLabel(
-    icon: ImageVector,
-    label: String,
-    tint: Color
-) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(14.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1
+    if (showHudDialog) {
+        FloatingHudOverlayDialog(
+            telemetry = telemetry,
+            isGamingModeActive = uiState.globalStats.gamingModeActive,
+            onBoostNow = {
+                onBoostClick(activity)
+                showHudDialog = false
+            },
+            onTrimAll = {
+                onTrimAll()
+                showHudDialog = false
+            },
+            onDismiss = { showHudDialog = false }
         )
     }
 }
 
 @Composable
-private fun AtelierActionPad(
+private fun HomeUtilityPad(
     title: String,
     subtitle: String,
     icon: ImageVector,
@@ -546,46 +503,19 @@ private fun AtelierActionPad(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        modifier = modifier
-            .clickable(onClick = onClick)
-            .testTag(testTag),
-        shape = MaterialTheme.shapes.medium,
+        onClick = onClick,
+        shape = MaterialTheme.shapes.small,
         color = GlassSurfaceTint,
-        border = BorderStroke(
-            0.85.dp,
-            Brush.linearGradient(listOf(accent.copy(alpha = 0.40f), GlassBorderSoft))
-        )
+        border = BorderStroke(0.85.dp, accent.copy(alpha = 0.38f)),
+        modifier = modifier.testTag(testTag)
     ) {
-        Row(
-            modifier = Modifier.padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Surface(
-                shape = CircleShape,
-                color = accent.copy(alpha = 0.12f),
-                border = BorderStroke(0.7.dp, accent.copy(alpha = 0.35f)),
-                modifier = Modifier.size(38.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(icon, contentDescription = title, tint = accent, modifier = Modifier.size(18.dp))
-                }
-            }
-            Column {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1
-                )
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = accent,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
+            Icon(icon, contentDescription = title, tint = accent, modifier = Modifier.size(20.dp))
+            Text(title, style = MaterialTheme.typography.titleSmall, color = TextPrimary, maxLines = 1)
+            Text(subtitle, style = MaterialTheme.typography.labelSmall, color = accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

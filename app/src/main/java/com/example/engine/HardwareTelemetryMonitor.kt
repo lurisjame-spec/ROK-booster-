@@ -8,8 +8,12 @@ import android.content.IntentFilter
 import android.hardware.display.DisplayManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.net.TrafficStats
 import android.net.wifi.WifiInfo
 import android.net.wifi.WifiManager
+import android.opengl.EGL14
+import android.opengl.EGLConfig
+import android.opengl.GLES20
 import android.os.BatteryManager
 import android.os.Build
 import android.os.PerformanceHintManager
@@ -18,6 +22,7 @@ import android.os.Process
 import android.view.Choreographer
 import android.view.Display
 import com.example.model.DisplayModeInfo
+import com.example.model.GpuHardwareInfo
 import com.example.model.HardwareTelemetry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -49,6 +54,9 @@ class HardwareTelemetryMonitor(private val context: Context) {
 
     @Volatile
     var isWifiLowLatencyHeld: Boolean = false
+
+    @Volatile
+    private var cachedGpuInfo: GpuHardwareInfo? = null
 
     private var hintSession: PerformanceHintManager.Session? = null
 
@@ -154,10 +162,18 @@ class HardwareTelemetryMonitor(private val context: Context) {
         measured
     }
 
-    private fun readNetworkSummary(): Triple<String, Int?, Int?> {
+    private data class WifiNetworkDetails(
+        val label: String,
+        val rssi: Int?,
+        val linkMbps: Int?,
+        val frequencyMhz: Int?,
+        val bandLabel: String
+    )
+
+    private fun readNetworkSummary(): WifiNetworkDetails {
         val activeNetwork = connectivityManager.activeNetwork
         val caps = connectivityManager.getNetworkCapabilities(activeNetwork)
-            ?: return Triple("Offline", null, null)
+            ?: return WifiNetworkDetails("Offline", null, null, null, "--")
 
         return when {
             caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> {
@@ -174,6 +190,13 @@ class HardwareTelemetryMonitor(private val context: Context) {
                 }
                 val rssi = wifiInfo?.rssi?.takeIf { it in -120..-10 }
                 val linkMbps = wifiInfo?.linkSpeed?.takeIf { it > 0 }
+                val freqMhz = wifiInfo?.frequency?.takeIf { it > 1000 }
+                val band = when {
+                    freqMhz == null -> "--"
+                    freqMhz >= 5925 -> "6 GHz"
+                    freqMhz >= 4900 -> "5 GHz"
+                    else -> "2.4 GHz"
+                }
                 val label = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                     when (wifiInfo?.wifiStandard) {
                         android.net.wifi.ScanResult.WIFI_STANDARD_11BE -> "Wi-Fi 7"
@@ -184,11 +207,78 @@ class HardwareTelemetryMonitor(private val context: Context) {
                 } else {
                     "Wi-Fi"
                 }
-                Triple(label, rssi, linkMbps)
+                WifiNetworkDetails(label, rssi, linkMbps, freqMhz, band)
             }
-            caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> Triple("Cellular 5G/LTE", null, null)
-            caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> Triple("Ethernet", null, null)
-            else -> Triple("Connected", null, null)
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) ->
+                WifiNetworkDetails("Cellular 5G/LTE", null, null, null, "Mobile")
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) ->
+                WifiNetworkDetails("Ethernet", null, null, null, "Wired")
+            else -> WifiNetworkDetails("Connected", null, null, null, "--")
+        }
+    }
+
+    fun readGpuInfo(): GpuHardwareInfo {
+        cachedGpuInfo?.let { return it }
+        val info = queryEglGpuInfo()
+        cachedGpuInfo = info
+        return info
+    }
+
+    private fun queryEglGpuInfo(): GpuHardwareInfo {
+        val fallbackGles = runCatching {
+            "OpenGL ES ${activityManager.deviceConfigurationInfo.glEsVersion}"
+        }.getOrDefault("OpenGL ES")
+
+        return runCatching {
+            val display = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
+            if (display == EGL14.EGL_NO_DISPLAY) {
+                return GpuHardwareInfo("System GPU", "EGL Unavailable", fallbackGles, false)
+            }
+            val vers = IntArray(2)
+            if (!EGL14.eglInitialize(display, vers, 0, vers, 1)) {
+                return GpuHardwareInfo("System GPU", "EGL Init Skipped", fallbackGles, false)
+            }
+            try {
+                val configAttr = intArrayOf(
+                    EGL14.EGL_RENDERABLE_TYPE, EGL14.EGL_OPENGL_ES2_BIT,
+                    EGL14.EGL_SURFACE_TYPE, EGL14.EGL_PBUFFER_BIT,
+                    EGL14.EGL_RED_SIZE, 8,
+                    EGL14.EGL_GREEN_SIZE, 8,
+                    EGL14.EGL_BLUE_SIZE, 8,
+                    EGL14.EGL_NONE
+                )
+                val configs = arrayOfNulls<EGLConfig>(1)
+                val numConfigs = IntArray(1)
+                if (!EGL14.eglChooseConfig(display, configAttr, 0, configs, 0, 1, numConfigs, 0) ||
+                    numConfigs[0] <= 0 || configs[0] == null
+                ) {
+                    return GpuHardwareInfo("System GPU", "Unknown Renderer", fallbackGles, false)
+                }
+                val surfAttr = intArrayOf(EGL14.EGL_WIDTH, 1, EGL14.EGL_HEIGHT, 1, EGL14.EGL_NONE)
+                val surface = EGL14.eglCreatePbufferSurface(display, configs[0], surfAttr, 0)
+                val ctxAttr = intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, EGL14.EGL_NONE)
+                val eglContext = EGL14.eglCreateContext(display, configs[0], EGL14.EGL_NO_CONTEXT, ctxAttr, 0)
+                try {
+                    EGL14.eglMakeCurrent(display, surface, surface, eglContext)
+                    val vendor = GLES20.glGetString(GLES20.GL_VENDOR)?.takeIf { it.isNotBlank() } ?: "System GPU"
+                    val renderer = GLES20.glGetString(GLES20.GL_RENDERER)?.takeIf { it.isNotBlank() } ?: "Standard GLES"
+                    val version = GLES20.glGetString(GLES20.GL_VERSION)?.takeIf { it.isNotBlank() } ?: fallbackGles
+                    GpuHardwareInfo(
+                        vendor = vendor,
+                        renderer = renderer,
+                        glesVersion = version,
+                        eglChecked = true
+                    )
+                } finally {
+                    EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
+                    EGL14.eglDestroyContext(display, eglContext)
+                    EGL14.eglDestroySurface(display, surface)
+                }
+            } finally {
+                EGL14.eglTerminate(display)
+            }
+        }.getOrElse {
+            GpuHardwareInfo("System GPU", Build.HARDWARE.ifBlank { "Standard SoC" }, fallbackGles, false)
         }
     }
 
@@ -209,6 +299,23 @@ class HardwareTelemetryMonitor(private val context: Context) {
         val level = batteryIntent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: 0
         val scale = batteryIntent?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
         val batteryPct = if (scale > 0 && level >= 0) (level * 100) / scale else 0
+        val voltageMv = batteryIntent?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0) ?: 0
+        val healthCode = batteryIntent?.getIntExtra(BatteryManager.EXTRA_HEALTH, BatteryManager.BATTERY_HEALTH_GOOD)
+            ?: BatteryManager.BATTERY_HEALTH_GOOD
+        val batteryHealthLabel = when (healthCode) {
+            BatteryManager.BATTERY_HEALTH_OVERHEAT -> "Overheat"
+            BatteryManager.BATTERY_HEALTH_DEAD -> "Degraded"
+            BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE -> "Over Voltage"
+            BatteryManager.BATTERY_HEALTH_COLD -> "Cold"
+            else -> "Good"
+        }
+        val plugged = batteryIntent?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0
+        val chargeSourceLabel = when (plugged) {
+            BatteryManager.BATTERY_PLUGGED_AC -> "AC Fast"
+            BatteryManager.BATTERY_PLUGGED_USB -> "USB"
+            BatteryManager.BATTERY_PLUGGED_WIRELESS -> "Wireless"
+            else -> "Battery"
+        }
         val status = batteryIntent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
         val isCharging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
             status == BatteryManager.BATTERY_STATUS_FULL
@@ -248,10 +355,15 @@ class HardwareTelemetryMonitor(private val context: Context) {
         val (cpuTemp, cpuTempSrc) = readRealCpuTemperature()
 
         val displayModes = getSupportedDisplayModes()
-        val currentHz = displayModes.firstOrNull { it.isCurrent }?.refreshRateHz
-            ?: getCurrentDisplayRefreshRate()
+        val currentMode = displayModes.firstOrNull { it.isCurrent }
+        val currentHz = currentMode?.refreshRateHz ?: getCurrentDisplayRefreshRate()
         val maxHz = displayModes.maxOfOrNull { it.refreshRateHz } ?: currentHz
-        val (netLabel, rssi, linkMbps) = readNetworkSummary()
+        val netDetails = readNetworkSummary()
+
+        val mobileRx = TrafficStats.getMobileRxBytes().takeIf { it >= 0L } ?: 0L
+        val mobileTx = TrafficStats.getMobileTxBytes().takeIf { it >= 0L } ?: 0L
+        val totalRx = TrafficStats.getTotalRxBytes().takeIf { it >= 0L } ?: 0L
+        val totalTx = TrafficStats.getTotalTxBytes().takeIf { it >= 0L } ?: 0L
 
         val manufacturer = Build.MANUFACTURER.orEmpty()
         val isXiaomi = manufacturer.equals("Xiaomi", ignoreCase = true) ||
@@ -272,10 +384,16 @@ class HardwareTelemetryMonitor(private val context: Context) {
             cpuUsagePercent = cpuPct,
             cpuSourceLabel = cpuSource,
             cpuCoreFreqsMhz = coreFreqs,
+            cpuCoreCount = Runtime.getRuntime().availableProcessors(),
+            cpuAbiLabel = Build.SUPPORTED_ABIS.firstOrNull().orEmpty(),
             cpuTempC = cpuTemp,
             cpuTempSource = cpuTempSrc,
+            gpuInfo = readGpuInfo(),
             batteryTempC = batteryTempC,
             batteryLevel = batteryPct,
+            batteryVoltageMv = voltageMv,
+            batteryHealthLabel = batteryHealthLabel,
+            chargeSourceLabel = chargeSourceLabel,
             isCharging = isCharging,
             batteryCurrentMa = currentMa,
             thermalStatusLevel = thermalLevel,
@@ -286,15 +404,22 @@ class HardwareTelemetryMonitor(private val context: Context) {
             jankCount = jankCounter,
             currentDisplayHz = currentHz,
             maxSupportedHz = maxHz,
+            currentResolutionLabel = currentMode?.resolutionLabel.orEmpty(),
             isPowerSaveMode = powerManager.isPowerSaveMode,
             isSustainedPerformanceSupported = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                 powerManager.isSustainedPerformanceModeSupported
             } else false,
-            networkTypeLabel = netLabel,
+            networkTypeLabel = netDetails.label,
             networkPingMs = latestPingMs,
-            wifiRssiDbm = rssi,
-            wifiLinkSpeedMbps = linkMbps,
+            wifiRssiDbm = netDetails.rssi,
+            wifiLinkSpeedMbps = netDetails.linkMbps,
+            wifiFrequencyMhz = netDetails.frequencyMhz,
+            wifiBandLabel = netDetails.bandLabel,
             wifiLowLatencyActive = isWifiLowLatencyHeld,
+            mobileRxBytes = mobileRx,
+            mobileTxBytes = mobileTx,
+            totalRxBytes = totalRx,
+            totalTxBytes = totalTx,
             deviceManufacturer = manufacturer,
             deviceModel = Build.MODEL.orEmpty(),
             androidVersionLabel = "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
@@ -423,17 +548,25 @@ class HardwareTelemetryMonitor(private val context: Context) {
         return display.mode.refreshRate.roundToInt()
     }
 
-    fun applyDisplayRefreshRate(activity: Activity?, targetHz: Int): Int {
+    fun applyDisplayRefreshRate(
+        activity: Activity?,
+        targetHz: Int,
+        preferredResolution: String? = null
+    ): Int {
         if (activity == null) return getCurrentDisplayRefreshRate()
         val modes = getSupportedDisplayModes()
         if (modes.isEmpty()) return getCurrentDisplayRefreshRate()
 
         val currentResolution = modes.firstOrNull { it.isCurrent } ?: modes.first()
-        val sameResModes = modes.filter {
-            it.width == currentResolution.width && it.height == currentResolution.height
+        val matchingResModes = if (!preferredResolution.isNullOrBlank()) {
+            modes.filter { it.resolutionLabel == preferredResolution }
+        } else {
+            modes.filter {
+                it.width == currentResolution.width && it.height == currentResolution.height
+            }
         }.ifEmpty { modes }
 
-        val chosen = sameResModes.minByOrNull { kotlin.math.abs(it.refreshRateHz - targetHz) }
+        val chosen = matchingResModes.minByOrNull { kotlin.math.abs(it.refreshRateHz - targetHz) }
             ?: modes.first()
 
         val params = activity.window.attributes

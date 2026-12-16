@@ -1,114 +1,90 @@
-# RoK Booster — All-in-One Android Game Booster (Beta Version)
+# RoK Booster — All-in-One Android Game Booster Control Center
 
 **Developer By Monster 💩**  
-**Version:** `1.0.0-beta` • **Targets:** Android 14, 15 & 16 (Min SDK 24 / Target SDK 36)
+**Version:** `1.0.0-beta` • **Targets:** Android 10–16 (Min SDK 24 / Target SDK 36) • **No Root Required**
 
-**RoK Booster** is a futuristic dark cyber gaming performance utility engineered primarily for **Rise of Kingdoms (RoK)** while supporting other Android strategy and action games—without requiring Root access.
+**RoK Booster** is a futuristic Dark AMOLED Glass Gaming Control Center built in **Kotlin**, **Jetpack Compose**, and **MVVM**—engineered for **Rise of Kingdoms** and all major Android games across Xiaomi, Samsung, OnePlus, OPPO, vivo, realme, and Google Pixel devices without Root access.
 
 ---
 
-## Core Features
+## Core Modules & 6-Tab Navigation
 
-### 1. One-Click Game Booster & Gaming Mode
-- **Centerpiece Animated BOOST Reactor:** One tap runs a multi-step optimization pipeline (`SystemOptimizer.runBoost`) and displays exact before/after telemetry results.
-- **Background Memory Trim:** Requests memory cleanup across eligible non-game background processes via `ActivityManager.killBackgroundProcesses()` and reports real reclaimed RAM (`availMem` delta in MB).
-- **Do Not Disturb Gaming Focus:** Enables `INTERRUPTION_FILTER_PRIORITY` when Notification Policy Access is granted, silencing disruptive alerts during rallies and open-field fights.
-- **Brightness & Refresh Rate Lock:** Optionally applies target screen brightness (`WRITE_SETTINGS`) and window refresh rate (`preferredDisplayModeId`), with persistent **Gaming Mode ON/OFF** control.
+### 1. Home — Gaming Control Center Cockpit
+- **24-Segment Animated Boost Reactor:** One-click optimization pipeline (`SystemOptimizer.runBoost`) executing background memory trim, optional DND Gaming Focus, Wi-Fi Low-Latency lock, sustained performance mode, brightness/timeout/rotation management, and hardware display refresh rate targeting.
+- **Power Mode Selector:** Switch instantaneously between **Battery Saver (60Hz cap)**, **Balanced (90Hz cap)**, and **Gaming Power (144Hz cap)** profiles.
+- **4-Sensor Telemetry Matrix:** Real-time cards for **RAM Memory**, **CPU / Load**, **Render FPS / Panel Hz**, and **Thermal / Battery**.
+- **Quick Game Launcher & Control Shortcuts:** Launch pinned games directly from Home or open the **Quick Floating HUD**, **Network Diagnostics**, or **Storage Cleaner**.
 
-### 2. Rise of Kingdoms (RoK) Dual Profiles & Battle Mode
-Dedicated tuning inside the **Booster** and **Games** tabs with separate saved configurations in DataStore:
-- **Normal Gameplay Profile:** Tuned for city management, barbarian chaining, gathering, and daily events.
-- **Large Battles Profile:** Tuned for sustained stability during alliance warfare.
-- **5 Specialized Battle Mode Presets:**
-  - **KvK Battles** — Multi-hour thermal stability, 60Hz steady pacing, DND focus.
-  - **Sunset & Lost Canyon** — High refresh rate (up to 120Hz) for rapid formation swaps.
-  - **Ark of Osiris** — 60-minute competitive match stability & RAM retention.
-  - **Large-Scale Open Field** — Minimizes frame drops during 100+ march murderballs.
-  - **Heavy Troop & Rally Defense** — Garrison swap responsiveness and charging heat warnings.
-- **Recommended In-Game RoK Settings:** Dynamic guide for Frame Rate, Graphics Quality, Simple Display, and Battle Particles matching each selected tier.
+### 2. Games — Premium Game Launcher
+- **Auto-Detected Game Library:** Discovers installed games (`CATEGORY_GAME` and popular titles) via policy-compliant `<queries>` declarations with **Rise of Kingdoms** pinned as the primary profile.
+- **Per-Game Custom Profiles:** Assign individual Graphics Tiers (`Low`, `Balanced`, `High`, `Ultra`) and target Refresh Rates (`60/90/120/144Hz` where hardware-supported) plus 5 specialized Battle Presets (**KvK**, **Sunset & Lost Canyon**, **Ark of Osiris**, **Open Field**, **Heavy Troop & Rallies**).
+- **Searchable Add Game Picker & Playtime Stats:** Add any installed app/game and inspect daily playtime when Usage Access is granted.
 
-### 3. Graphics & Refresh Rate Booster
-- **4 Graphics Tiers:** `Low (Battery & Thermal)`, `Balanced`, `High Performance`, and `Ultra Tactical`.
-- **Hardware Refresh Rate Detection:** Reads `Display.supportedModes` to detect every real panel mode (`60Hz`, `90Hz`, `120Hz`, `144Hz`, etc.), applies the selected mode to the app window immediately, saves it per profile, and links directly to Android System Display Settings.
+### 3. Performance — Hardware Monitor, Display & Battery/RAM
+- **Real Telemetry (Zero Fake Numbers):**
+  - **GPU Hardware Info:** Reads real OpenGL ES vendor, renderer, and GLES version via `EGL14` / `GLES20`.
+  - **CPU & Cores:** Core count, ABI architecture, per-core frequencies (`scaling_cur_freq`), and `/proc/stat` utilization where permitted by Android SELinux.
+  - **Render FPS & Frame Pacing:** Live `Choreographer.FrameCallback` FPS, frame time (ms), and jank event counter.
+  - **Live Sparkline Charts:** Real-time Canvas graphs for FPS, Device Temperature (`°C`), and RAM Load (`%`).
+- **Graphics, Refresh Rate, Resolution & Brightness:** Apply supported `Display.Mode` refresh rates and resolution modes, adjust brightness directly (`WRITE_SETTINGS`), or jump to System Display Settings.
+- **Battery & Thermal Guardian:** Monitors battery temperature, voltage (mV), health, charge source, and configurable thermal warning threshold (`40°C–44°C`).
+- **Background App Manager:** Ranks active non-game apps (`UsageStatsManager`), offers 1-tap `Trim` / `Trim All`, and links to App Info for manual Force Stop.
 
-### 4. Real-Time FPS, CPU, RAM & Thermal Monitor
-Zero fake numbers—every metric is read directly from Android OS APIs and hardware nodes:
-- **Live Render FPS & Frame Time (ms):** Measured via `Choreographer.FrameCallback` with jank event counting.
-- **RAM Telemetry:** Real `ActivityManager.MemoryInfo` (`used MB`, `available MB`, `total MB`, `%`).
-- **Device & Battery Temperature:** Real `BatteryManager` temperature (`°C`), charge state, and battery current (`mA`).
-- **Thermal Status & Headroom:** Android `PowerManager.currentThermalStatus` and `getThermalHeadroom(10)` (API 30+).
-- **CPU Clocks & Temperature:** Reads `/sys/class/thermal/thermal_zone*`, `/sys/devices/system/cpu/cpu*/cpufreq/scaling_cur_freq`, and `/proc/stat` where permitted by Android SELinux (honestly reporting OS restrictions when blocked).
-- **Live Telemetry Graphs:** Real-time Canvas sparkline charts for FPS, Temperature, and RAM %.
+### 4. Network — Latency, Stability & Speed Diagnostics
+- **Live TCP Ping & Sparkline:** Real-time latency probes and history graph.
+- **Wi-Fi Signal & Band Monitor:** Displays RSSI (`dBm`), link speed (`Mbps`), and frequency band (`2.4 GHz` / `5 GHz` / `6 GHz`).
+- **Wi-Fi Low-Latency Lock:** Holds `WifiManager.WIFI_MODE_FULL_LOW_LATENCY` during active boost sessions.
+- **10-Sample Network Stability Test:** Measures min/avg/max ping, jitter (`ms`), and packet loss (`%`).
+- **On-Demand Download Speed Test:** Measures real HTTPS throughput (`Mbps`) when connected.
+- **Mobile Data Counter & DNS Shortcuts:** Reads `TrafficStats` session/boot counters and links directly to Android **Private DNS**, **Wi-Fi**, and **Data Usage** settings.
 
-### 5. RAM Booster & Safe Cache Cleaner
-- **RAM Booster:** Ranks recently active background apps (using `UsageStatsManager` when granted) with 1-tap `Trim` and direct `App Info -> Force Stop` shortcuts.
-- **Safe Cache Cleaner:** Scans internal storage (`StatFs`), cleans only safe local temporary cache (`cacheDir`, `codeCacheDir`, `externalCacheDir`)—**never touching game accounts, OBB files, or saved progress**—and inspects per-app cache sizes via `StorageStatsManager` with quick links to manage heavy app caches.
+### 5. Tools — Gaming Utilities, Benchmarks & Storage Cleaner
+- **Gaming Session Stopwatch Timer & History:** Live timer that logs completed sessions (duration, profile, peak temperature, RAM freed) to Room.
+- **Quick Floating Control HUD & Notification Bar Actions:** In-app HUD dialog plus ongoing `GameMonitorService` notification actions (`Trim RAM`, `Restore`) while playing.
+- **Focus & Capture Shortcuts:** DND toggle, System Notification Channels, Screen Recorder launcher (multi-OEM detection), and Screenshot gallery shortcut.
+- **Real Interactive Benchmarks:**
+  - **6s FPS Frame-Pacing Benchmark:** Real Canvas + `Choreographer` stress test reporting Avg FPS, 1% Low FPS, and jank frames.
+  - **Touch Response & Sampling Test:** Measures real pointer event intervals (`ms`) and estimated touch sampling rate (`Hz`).
+  - **Device Hardware Specifications:** Full summary of CPU, GPU, Display panel, Android SDK, and Sustained Performance support.
+- **Storage Analyzer & Zero-Permission SAF Cleaner:**
+  - Safe local cache cleanup (`cacheDir`, `codeCacheDir`, `externalCacheDir`)—never modifies game saves or OBBs.
+  - Per-app cache inspector (`StorageStatsManager`).
+  - **Storage Access Framework (`OpenDocumentTree`) Scanner:** Detects `.tmp`/`.log`/`.bak`/0-byte **Junk files**, **Large files (`>= 10 MB`)**, and **SHA-256 Duplicate files** in user-chosen folders without broad storage permissions.
 
-### 6. Gaming Dashboard & Automatic Game Mode
-- **Auto-Detected Game Library:** Uses policy-compliant `<queries>` intents to discover installed games (`CATEGORY_GAME` and known strategy titles) with **Rise of Kingdoms** pinned as the primary target, plus real installed app icons and a searchable **Add Game** picker.
-- **Individual Game Profiles:** Assign custom Graphics Tiers and Refresh Rates per game with 1-tap **Quick Launch**.
-- **Automatic Game Mode Service (`GameMonitorService`):** A low-power Android 14+ `specialUse` foreground service that detects when a tracked game enters the foreground (`UsageEvents`), applies your profile, logs session duration/peak temperature/RAM freed to Room, and **automatically restores** previous DND and brightness settings on exit.
-
-### 7. Xiaomi 14 & HyperOS Optimization
-- Detects Xiaomi/Redmi/POCO devices and HyperOS/MIUI version properties.
-- Includes direct **Xiaomi Game Turbo** launch integration (with safe fallback), LTPO 120Hz display guidance, and HyperOS App Battery Saver (`No restrictions`) setup tips.
+### 6. Settings — Automation, Multi-OEM Guide & Transparency
+- **Automatic Game Mode (`GameMonitorService`):** Detects foreground game launches via `UsageEvents`, auto-applies boost settings, monitors thermal thresholds, and automatically restores previous DND, Wi-Fi lock, brightness, timeout, and rotation settings on exit.
+- **Multi-OEM Optimization Guides:** Tailored non-root tips and direct Game Suite launchers for **Xiaomi (HyperOS/MIUI Game Turbo)**, **Samsung (One UI Gaming Hub)**, **OnePlus / OPPO / realme (HyperBoost / Games)**, **vivo / iQOO (Ultra Game Mode)**, and **Google Pixel**.
 
 ---
 
 ## UI & Design System
 
-Built with **Jetpack Compose** and **Material Design 3** using a dark cyber gaming aesthetic:
-
-| Token / Element | Design Specification |
+| Element | Design Specification |
 | --- | --- |
-| **Background Surfaces** | Obsidian Black `#07090F`, Carbon Dark `#0D111A`, Elevated Slate `#141A28` |
-| **Primary Accents** | Cyber Cyan `#06F2FF`, Neon Blue `#3B82F6`, Electric Purple `#A855F7` |
-| **RoK Highlight Accent** | Imperial Gold `#F5C451` (reserved for Rise of Kingdoms & Battle crests) |
-| **Status Colors** | Optimal Emerald `#10B981`, Warm Amber `#F59E0B`, Thermal Alert Crimson `#EF4444` |
-| **Typography** | Local bundled Google Fonts: **Rajdhani** (display/headers), **Plus Jakarta Sans** (UI/body), **JetBrains Mono** (live telemetry) |
-| **Custom Visuals** | Animated dual-ring `CyberBoostReactor`, animated `CircularTelemetryMeter` gauges, `CyberBackgroundBox` HUD grid, `TelemetrySparklineChart`, custom adaptive icon, and generated RoK/Battle hero banners |
-| **Navigation** | 5-tab adaptive bottom `NavigationBar` (**Home**, **Games**, **Booster**, **Monitor**, **Settings**) switching automatically to a `NavigationRail` on tablets/foldables (`>= 700.dp`) |
+| **Theme** | True Dark AMOLED (`#020408`) + Smoked Slate Glass (`#090E18`) |
+| **Accent Palette** | Electric Blue (`#3B82F6`), Cobalt Bright (`#60A5FA`), Cyber Cyan (`#22D3EE`), Electric Purple (`#8B5CF6`), Violet Pulse (`#A855F7`) |
+| **Status Vitals** | Optimal Emerald (`#10B981`), Warm Amber (`#F59E0B`), Thermal Alert Crimson (`#EF4444`) |
+| **Typography** | Local Google Fonts: **Rajdhani** (Display/Headers), **Plus Jakarta Sans** (UI/Body), **JetBrains Mono** (Telemetry) |
+| **Adaptive Navigation** | 6-tab Floating AMOLED Dock (**Home**, **Games**, **Performance**, **Network**, **Tools**, **Settings**) switching automatically to a `NavigationRail` on tablets/foldables (`>= 700.dp`) |
 
 ---
 
-## Architecture & Tech Stack
+## Permissions & Play Policy Compliance
 
-- **Pattern:** MVVM (`BoosterViewModel` + `StateFlow`) + Repository (`BoosterRepository`)
-- **UI:** Jetpack Compose, Material 3, Navigation Compose, Edge-to-Edge (`enableEdgeToEdge()` + `WindowInsets.safeDrawing`)
-- **Local Persistence:**
-  - **Room Database (`BoosterDatabase`):** Stores per-game profiles (`game_profiles`) and recorded gaming sessions (`game_sessions`).
-  - **DataStore Preferences (`BoosterPreferencesStore`):** Stores RoK Normal/Battle profiles, Battle Mode presets, Auto Game Mode toggles, and cumulative boost counters.
-- **Background Execution:** `GameMonitorService` (`foregroundServiceType="specialUse"`) with adaptive 3-second polling only when Auto Game Mode is enabled.
-
----
-
-## Permissions & Non-Root Transparency
-
-| Permission | Purpose | Required? |
+| Permission | Purpose | Scope |
 | --- | --- | --- |
-| `KILL_BACKGROUND_PROCESSES` | Normal install-time permission for memory trim requests | Automatic |
-| `PACKAGE_USAGE_STATS` | Detects foreground game launches, playtime stats, and app cache sizes | Optional (Special Access) |
-| `ACCESS_NOTIFICATION_POLICY` | Enables Priority Do Not Disturb and restores it on game exit | Optional (Special Access) |
-| `WRITE_SETTINGS` | Applies and restores display brightness per profile | Optional (Special Access) |
-| `POST_NOTIFICATIONS` | Displays Auto Game Mode active foreground status (Android 13+) | Runtime (when Auto Mode enabled) |
+| `KILL_BACKGROUND_PROCESSES` | Safe background memory trim requests | Normal install-time |
+| `INTERNET` & `ACCESS_NETWORK_STATE` / `ACCESS_WIFI_STATE` | Ping, Wi-Fi signal/band, stability & speed diagnostics | Normal install-time |
+| `PACKAGE_USAGE_STATS` | Foreground game detection, playtime & app cache inspection | Optional (Special Access) |
+| `ACCESS_NOTIFICATION_POLICY` | Priority Do Not Disturb focus & auto-restore | Optional (Special Access) |
+| `WRITE_SETTINGS` | Brightness, screen timeout & rotation lock/restore | Optional (Special Access) |
+| `POST_NOTIFICATIONS` | Foreground Auto Game Mode quick-action HUD notification | Runtime (Android 13+) |
 
-> **Non-Root Boundaries:** On Android 14–16 without Root, apps cannot overclock CPU/GPU clocks, alter kernel governors, or directly delete another app's private cache directory. RoK Booster performs only real, OS-compliant operations and links directly to Android System/Xiaomi Settings where OS user action is required.
+> **Zero Broad Storage / Overlay Permissions:** Uses Android's zero-permission **Storage Access Framework (`OpenDocumentTree`)** for folder scanning and in-app/notification HUD controls—avoiding restricted `READ_MEDIA_*` / `MANAGE_EXTERNAL_STORAGE` / `SYSTEM_ALERT_WINDOW` permissions.
 
 ---
 
-## GitHub Auto-Run Workflow & Release APK
+## GitHub Actions CI/CD & APK Releases
 
-The repository includes `.github/workflows/release.yml` (**Build & Release Android APK**) and `.github/workflows/pr-check.yml` (**Android PR Check**):
-
-- **Automatic Triggers:**
-  - Every push to any branch (publishes a `v1.0.0-beta.<run_number>` release on GitHub)
-  - Every `v*` tag push (e.g., `v1.0.0-beta`)
-  - Pull requests (runs `ExampleUnitTest` & verifies `assembleDebug` APK build)
-  - Manual trigger via **Actions -> Build & Release Android APK -> Run workflow**
-- **Pipeline Steps:**
-  1. Sets up JDK 21, Android 36 SDK (`platforms;android-36`, `build-tools;36.0.0`), and Gradle 9.3.1.
-  2. Decodes or generates `debug.keystore` and runs unit tests (`gradle :app:testDebugUnitTest --tests "com.example.ExampleUnitTest"`).
-  3. Builds signed `RoK-Booster-<tag>-release.apk`, `RoK-Booster-<tag>-release.aab`, and SHA-256 checksums.
-  4. Uploads workflow artifacts (`RoK-Booster-packages`) and publishes a visible GitHub Release with the APK & AAB attached.
-- **Optional Production Signing Secrets:**
-  Add `KEYSTORE_BASE64`, `STORE_PASSWORD`, and `KEY_PASSWORD` (key alias `upload`) in **GitHub Repository Settings -> Secrets and variables -> Actions**. If omitted, the workflow automatically generates a temporary CI signing key so Beta APK builds still complete.
+- `.github/workflows/release.yml` (**Build & Release Android APK**): Runs unit tests (`ExampleUnitTest`), builds signed Release APK & AAB (`RoK-Booster-<tag>-release.apk` / `.aab`) with SHA-256 checksums, uploads artifacts, and publishes GitHub Releases on pushes/tags/manual dispatch.
+- `.github/workflows/pr-check.yml` (**Android PR Check**): Runs unit tests and verifies `assembleDebug` on pull requests.

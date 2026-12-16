@@ -1,5 +1,43 @@
 package com.example.model
 
+enum class PowerProfile(
+    val title: String,
+    val shortLabel: String,
+    val subtitle: String,
+    val targetHzCap: Int,
+    val brightnessCapPercent: Int,
+    val aggressiveTrim: Boolean,
+    val enableLowLatencyWifi: Boolean
+) {
+    BATTERY_SAVER(
+        title = "Battery Saver Profile",
+        shortLabel = "Battery",
+        subtitle = "60Hz thermal-cool pacing with conservative brightness",
+        targetHzCap = 60,
+        brightnessCapPercent = 50,
+        aggressiveTrim = false,
+        enableLowLatencyWifi = false
+    ),
+    BALANCED(
+        title = "Balanced Profile",
+        shortLabel = "Balanced",
+        subtitle = "Smooth 90Hz responsiveness with steady battery draw",
+        targetHzCap = 90,
+        brightnessCapPercent = 70,
+        aggressiveTrim = true,
+        enableLowLatencyWifi = true
+    ),
+    GAMING_POWER(
+        title = "Gaming Power Profile",
+        shortLabel = "Gaming",
+        subtitle = "Max panel Hz, multi-pass RAM trim & Wi-Fi Low-Latency",
+        targetHzCap = 144,
+        brightnessCapPercent = 85,
+        aggressiveTrim = true,
+        enableLowLatencyWifi = true
+    )
+}
+
 enum class GraphicsTier(
     val title: String,
     val subtitle: String,
@@ -99,7 +137,7 @@ enum class BattlePreset(
         recommendedHz = 90,
         graphicsTier = GraphicsTier.HIGH,
         tacticalNotes = listOf(
-            "Aggressive background trim keeps RoK resident in RAM",
+            "Aggressive background trim keeps games resident in RAM",
             "Keep Simple Display ON when contesting Obelisks and Ark carrier"
         )
     ),
@@ -130,17 +168,20 @@ enum class BattlePreset(
 }
 
 enum class RokPlayMode(val title: String, val subtitle: String) {
-    NORMAL("Normal Gameplay", "City management, barbarians, events & gathering"),
-    LARGE_BATTLE("Large Battles", "KvK, Ark of Osiris, Canyon & Open Field warfare")
+    NORMAL("Normal Gameplay", "Daily quests, farming & standard matches"),
+    LARGE_BATTLE("Competitive / Large Battle", "KvK, Ark, Battle Royale & intense teamfights")
 }
 
 data class RokProfileConfig(
+    val powerProfile: PowerProfile = PowerProfile.GAMING_POWER,
     val activePlayMode: RokPlayMode = RokPlayMode.LARGE_BATTLE,
     val normalTier: GraphicsTier = GraphicsTier.BALANCED,
     val normalTargetHz: Int = 90,
     val battleTier: GraphicsTier = GraphicsTier.HIGH,
     val battleTargetHz: Int = 120,
     val activeBattlePreset: BattlePreset = BattlePreset.KVK,
+    val preferredResolutionLabel: String? = null,
+    val thermalWarningThresholdC: Float = 42.0f,
     val enableDndOnBoost: Boolean = true,
     val lockBrightnessOnBoost: Boolean = false,
     val wifiLowLatencyOnBoost: Boolean = true,
@@ -153,7 +194,8 @@ data class RokProfileConfig(
         if (activePlayMode == RokPlayMode.LARGE_BATTLE) battleTier else normalTier
 
     fun currentTargetHz(): Int =
-        if (activePlayMode == RokPlayMode.LARGE_BATTLE) battleTargetHz else normalTargetHz
+        (if (activePlayMode == RokPlayMode.LARGE_BATTLE) battleTargetHz else normalTargetHz)
+            .coerceAtMost(powerProfile.targetHzCap)
 }
 
 data class DisplayModeInfo(
@@ -163,6 +205,15 @@ data class DisplayModeInfo(
     val refreshRateHz: Int,
     val rawRefreshRate: Float,
     val isCurrent: Boolean
+) {
+    val resolutionLabel: String get() = "${width}×${height}"
+}
+
+data class GpuHardwareInfo(
+    val vendor: String = "Reading...",
+    val renderer: String = "Reading...",
+    val glesVersion: String = "OpenGL ES",
+    val eglChecked: Boolean = false
 )
 
 data class HardwareTelemetry(
@@ -174,10 +225,16 @@ data class HardwareTelemetry(
     val cpuUsagePercent: Int? = null,
     val cpuSourceLabel: String = "Reading...",
     val cpuCoreFreqsMhz: List<Int> = emptyList(),
+    val cpuCoreCount: Int = 0,
+    val cpuAbiLabel: String = "",
     val cpuTempC: Float? = null,
     val cpuTempSource: String = "Thermal Sensor",
+    val gpuInfo: GpuHardwareInfo = GpuHardwareInfo(),
     val batteryTempC: Float = 0f,
     val batteryLevel: Int = 0,
+    val batteryVoltageMv: Int = 0,
+    val batteryHealthLabel: String = "Good",
+    val chargeSourceLabel: String = "Battery",
     val isCharging: Boolean = false,
     val batteryCurrentMa: Int? = null,
     val thermalStatusLevel: Int = 0,
@@ -188,13 +245,20 @@ data class HardwareTelemetry(
     val jankCount: Int = 0,
     val currentDisplayHz: Int = 60,
     val maxSupportedHz: Int = 60,
+    val currentResolutionLabel: String = "",
     val isPowerSaveMode: Boolean = false,
     val isSustainedPerformanceSupported: Boolean = false,
     val networkTypeLabel: String = "Checking...",
     val networkPingMs: Int? = null,
     val wifiRssiDbm: Int? = null,
     val wifiLinkSpeedMbps: Int? = null,
+    val wifiFrequencyMhz: Int? = null,
+    val wifiBandLabel: String = "--",
     val wifiLowLatencyActive: Boolean = false,
+    val mobileRxBytes: Long = 0L,
+    val mobileTxBytes: Long = 0L,
+    val totalRxBytes: Long = 0L,
+    val totalTxBytes: Long = 0L,
     val deviceManufacturer: String = "",
     val deviceModel: String = "",
     val androidVersionLabel: String = "",
@@ -212,14 +276,12 @@ data class HardwareTelemetry(
 
     fun calculateReadinessScore(): Int {
         var score = 0
-        // Memory headroom (up to 30 pts)
         score += when {
             ramUsagePercent < 65 -> 30
             ramUsagePercent < 78 -> 24
             ramUsagePercent < 88 -> 15
             else -> 6
         }
-        // Thermal stability (up to 30 pts)
         val effectiveTemp = cpuTempC ?: batteryTempC
         score += when {
             thermalStatusLevel == 0 && effectiveTemp < 38.5f -> 30
@@ -227,10 +289,8 @@ data class HardwareTelemetry(
             thermalStatusLevel <= 2 && effectiveTemp < 42.5f -> 12
             else -> 4
         }
-        // Power state (20 pts)
         if (!isPowerSaveMode) score += 16
         if (!(isCharging && batteryTempC >= 39f)) score += 4
-        // Network latency (20 pts)
         score += when {
             networkPingMs != null && networkPingMs <= 55 -> 20
             networkPingMs != null && networkPingMs <= 110 -> 14
@@ -244,12 +304,83 @@ data class HardwareTelemetry(
     fun readinessAdvice(): String? = when {
         isPowerSaveMode -> "Disable Battery Saver to unlock full CPU clocks & high Hz"
         thermalStatusLevel >= 3 || batteryTempC >= 42f -> "Device is hot — step down to 60Hz or unplug charger"
-        ramUsagePercent >= 85 -> "RAM load high — tap Engage or Trim All before entering KvK"
-        networkPingMs != null && networkPingMs > 120 -> "High ping (${networkPingMs}ms) — switch closer to router or 5G"
-        networkTypeLabel == "Offline" -> "No active network connection detected"
+        ramUsagePercent >= 85 -> "RAM load high — tap Boost or Trim All before launching a match"
+        networkPingMs != null && networkPingMs > 120 -> "High ping (${networkPingMs}ms) — move closer to router or switch to 5G"
+        networkTypeLabel == "Offline" -> "Offline mode — core booster, telemetry & cleaner remain ready"
         else -> null
     }
 }
+
+data class NetworkStabilityResult(
+    val minPingMs: Int,
+    val avgPingMs: Int,
+    val maxPingMs: Int,
+    val jitterMs: Int,
+    val packetLossPercent: Int,
+    val sampleCount: Int,
+    val timestampMs: Long
+)
+
+data class NetworkSpeedResult(
+    val downloadMbps: Float,
+    val bytesTransferred: Long,
+    val durationMs: Long,
+    val serverLabel: String,
+    val timestampMs: Long
+)
+
+data class FpsBenchmarkResult(
+    val avgFps: Int,
+    val onePercentLowFps: Int,
+    val minFrameMs: Float,
+    val maxFrameMs: Float,
+    val totalFrames: Int,
+    val jankFrames: Int,
+    val durationSec: Int
+)
+
+data class TouchBenchmarkResult(
+    val tapCount: Int,
+    val avgIntervalMs: Float,
+    val bestIntervalMs: Float,
+    val estimatedSamplingHz: Int
+)
+
+enum class StorageFileCategory {
+    JUNK,
+    LARGE,
+    DUPLICATE
+}
+
+data class SafScannedFile(
+    val uriString: String,
+    val name: String,
+    val sizeBytes: Long,
+    val mimeType: String,
+    val category: StorageFileCategory
+)
+
+data class DuplicateFileGroup(
+    val sha256Prefix: String,
+    val sizeBytes: Long,
+    val files: List<SafScannedFile>
+)
+
+data class SafStorageScanResult(
+    val folderName: String,
+    val totalFilesScanned: Int,
+    val junkFiles: List<SafScannedFile>,
+    val largeFiles: List<SafScannedFile>,
+    val duplicateGroups: List<DuplicateFileGroup>,
+    val potentialReclaimBytes: Long
+)
+
+data class OemGuideInfo(
+    val manufacturerName: String,
+    val osSkin: String,
+    val gameSuiteName: String,
+    val tips: List<String>
+)
 
 data class BackgroundAppInfo(
     val packageName: String,

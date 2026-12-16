@@ -41,6 +41,8 @@ class GameMonitorService : Service() {
         const val NOTIFICATION_ID = 4102
         const val ACTION_START = "com.example.action.START_MONITOR"
         const val ACTION_STOP = "com.example.action.STOP_MONITOR"
+        const val ACTION_QUICK_TRIM = "com.example.action.QUICK_TRIM"
+        const val ACTION_RESTORE_NOW = "com.example.action.RESTORE_NOW"
 
         fun start(context: Context) {
             val intent = Intent(context, GameMonitorService::class.java).apply {
@@ -91,9 +93,31 @@ class GameMonitorService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_STOP) {
-            stopMonitoringAndSelf()
-            return START_NOT_STICKY
+        when (intent?.action) {
+            ACTION_STOP -> {
+                stopMonitoringAndSelf()
+                return START_NOT_STICKY
+            }
+            ACTION_RESTORE_NOW -> {
+                serviceScope.launch {
+                    finalizeActiveSession(restoreSettings = true)
+                }
+                return START_STICKY
+            }
+            ACTION_QUICK_TRIM -> {
+                serviceScope.launch {
+                    val profiles = repository.customProfilesFlow.first()
+                    val tracked = gameDetector.buildGameDashboardList(
+                        userAddedPackages = profiles.filter { it.isUserAdded }.map { it.packageName }.toSet(),
+                        hasUsageAccess = optimizer.hasUsageStatsPermission()
+                    ).map { it.packageName }.toSet()
+                    val (count, freed) = optimizer.trimAllBackgroundApps(tracked)
+                    updateNotification(
+                        activeGameName?.let { "Boost Active: $it" } ?: "Auto Game Mode Armed",
+                        "Quick Trim complete • $count apps trimmed (+$freed MB RAM)"
+                    )
+                }
+            }
         }
 
         val notification = buildNotification(
@@ -159,6 +183,8 @@ class GameMonitorService : Service() {
                                     wifiLowLatency = config.wifiLowLatencyOnBoost,
                                     keepScreenAwake = config.keepScreenAwakeOnBoost,
                                     lockRotation = config.lockRotationOnBoost,
+                                    powerProfile = config.powerProfile,
+                                    preferredResolution = config.preferredResolutionLabel,
                                     protectedPackages = trackedMap.keys
                                 )
 
@@ -189,7 +215,7 @@ class GameMonitorService : Service() {
                                     gameName = activeGameName ?: matchedGame.displayName,
                                     tempC = snap.batteryTempC,
                                     thermalLevel = snap.thermalStatusLevel,
-                                    thresholdC = config.activeBattlePreset.thermalAlertC
+                                    thresholdC = minOf(config.activeBattlePreset.thermalAlertC, config.thermalWarningThresholdC)
                                 )
                             }
                         } else if (activeGamePkg != null && foregroundPkg != packageName) {
@@ -338,6 +364,18 @@ class GameMonitorService : Service() {
             openIntent,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
+        val trimIntent = PendingIntent.getService(
+            this,
+            1,
+            Intent(this, GameMonitorService::class.java).apply { action = ACTION_QUICK_TRIM },
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        val restoreIntent = PendingIntent.getService(
+            this,
+            2,
+            Intent(this, GameMonitorService::class.java).apply { action = ACTION_RESTORE_NOW },
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle(title)
@@ -345,6 +383,8 @@ class GameMonitorService : Service() {
             .setOngoing(true)
             .setSilent(true)
             .setContentIntent(pendingIntent)
+            .addAction(0, "Trim RAM", trimIntent)
+            .addAction(0, "Restore", restoreIntent)
             .build()
     }
 

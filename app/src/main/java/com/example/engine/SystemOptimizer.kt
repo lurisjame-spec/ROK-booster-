@@ -23,7 +23,9 @@ import com.example.model.BackgroundAppInfo
 import com.example.model.BoostResult
 import com.example.model.CacheScanReport
 import com.example.model.GraphicsTier
+import com.example.model.OemGuideInfo
 import com.example.model.PermissionStatus
+import com.example.model.PowerProfile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -182,6 +184,8 @@ class SystemOptimizer(
         wifiLowLatency: Boolean = true,
         keepScreenAwake: Boolean = true,
         lockRotation: Boolean = false,
+        powerProfile: PowerProfile = PowerProfile.GAMING_POWER,
+        preferredResolution: String? = null,
         protectedPackages: Set<String>
     ): BoostResult = withContext(Dispatchers.IO) {
         val summary = mutableListOf<String>()
@@ -191,7 +195,7 @@ class SystemOptimizer(
             .filter { !it.isGame }
 
         var trimmedCount = 0
-        val passes = if (tier.aggressiveMemoryTrim) 2 else 1
+        val passes = if (tier.aggressiveMemoryTrim && powerProfile.aggressiveTrim) 2 else 1
         repeat(passes) { pass ->
             for (app in candidates) {
                 runCatching {
@@ -210,13 +214,13 @@ class SystemOptimizer(
             if (freedMb > 0L) {
                 "Reclaimed $freedMb MB RAM across $trimmedCount background process requests"
             } else {
-                "Sent memory trim to $trimmedCount eligible background apps (Android 14+ protects active cached services)"
+                "Sent memory trim to $trimmedCount eligible background apps (Android 10+ protects active cached services)"
             }
         )
 
         // Wi-Fi Low-Latency Lock (API 29+)
         var wifiLowLatencyApplied = false
-        if (wifiLowLatency) {
+        if (wifiLowLatency && powerProfile.enableLowLatencyWifi) {
             runCatching {
                 val wm = wifiManager ?: return@runCatching
                 if (wifiLock == null) {
@@ -351,11 +355,12 @@ class SystemOptimizer(
             }
         }
 
-        // Display refresh rate (in-app window mode)
+        // Display refresh rate & resolution (in-app window mode)
+        val effectiveHz = targetHz.coerceAtMost(powerProfile.targetHzCap)
         val appliedHz = withContext(Dispatchers.Main) {
-            telemetryMonitor.applyDisplayRefreshRate(activity, targetHz)
+            telemetryMonitor.applyDisplayRefreshRate(activity, effectiveHz, preferredResolution)
         }
-        summary.add("Window refresh rate target set to ${appliedHz}Hz (Profile: ${tier.title})")
+        summary.add("Power Profile: ${powerProfile.title} • Window target ${appliedHz}Hz (${tier.title})")
 
         // Refresh ping sample so UI shows live latency after boost
         telemetryMonitor.probeNetworkPingMs()
@@ -372,6 +377,34 @@ class SystemOptimizer(
             targetHzApplied = appliedHz,
             summaryLines = summary
         )
+    }
+
+    fun applyManualBrightnessPercent(percent: Int): Boolean {
+        if (!Settings.System.canWrite(context)) return false
+        return runCatching {
+            if (savedBrightnessMode == null) {
+                savedBrightnessMode = Settings.System.getInt(
+                    context.contentResolver,
+                    Settings.System.SCREEN_BRIGHTNESS_MODE
+                )
+                savedBrightnessValue = Settings.System.getInt(
+                    context.contentResolver,
+                    Settings.System.SCREEN_BRIGHTNESS
+                )
+            }
+            Settings.System.putInt(
+                context.contentResolver,
+                Settings.System.SCREEN_BRIGHTNESS_MODE,
+                Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL
+            )
+            val target255 = ((percent.coerceIn(10, 100) / 100f) * 255f).toInt().coerceIn(20, 255)
+            Settings.System.putInt(
+                context.contentResolver,
+                Settings.System.SCREEN_BRIGHTNESS,
+                target255
+            )
+            true
+        }.getOrDefault(false)
     }
 
     fun releaseWifiLock() {
@@ -594,7 +627,42 @@ class SystemOptimizer(
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
 
-    fun openXiaomiGameTurboIntentOrFallback(): Intent {
+    fun openDnsSettingsIntent(): Intent =
+        Intent(Settings.ACTION_WIRELESS_SETTINGS).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+
+    fun openWifiSettingsIntent(): Intent =
+        Intent(Settings.ACTION_WIFI_SETTINGS).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+
+    fun openDataUsageIntent(): Intent =
+        Intent(Settings.ACTION_DATA_USAGE_SETTINGS).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+
+    fun openNotificationSettingsIntent(): Intent =
+        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+            putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+
+    fun openScreenRecorderIntentOrNull(): Intent? {
+        val candidates = listOf(
+            "com.miui.screenrecorder",
+            "com.samsung.android.app.smartcapture",
+            "com.oplus.screenrecorder",
+            "com.coloros.screenrecorder"
+        )
+        for (pkg in candidates) {
+            val launch = context.packageManager.getLaunchIntentForPackage(pkg)
+            if (launch != null) return launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        return null
+    }
+
+    fun openOemGameSuiteIntent(): Intent {
         val miuiIntent = Intent().apply {
             setClassName(
                 "com.miui.securitycenter",
@@ -602,12 +670,84 @@ class SystemOptimizer(
             )
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        val canResolveMiui = context.packageManager.resolveActivity(miuiIntent, 0) != null
-        if (canResolveMiui) return miuiIntent
+        if (context.packageManager.resolveActivity(miuiIntent, 0) != null) return miuiIntent
 
-        val secLaunch = context.packageManager.getLaunchIntentForPackage("com.miui.securitycenter")
-        if (secLaunch != null) return secLaunch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-
+        val oemPkgs = listOf(
+            "com.samsung.android.game.gamehome",
+            "com.oplus.games",
+            "com.coloros.gamespace",
+            "com.vivo.gamecube",
+            "com.miui.securitycenter"
+        )
+        for (pkg in oemPkgs) {
+            val intent = context.packageManager.getLaunchIntentForPackage(pkg)
+            if (intent != null) return intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
         return openDisplaySettingsIntent()
+    }
+
+    fun openXiaomiGameTurboIntentOrFallback(): Intent = openOemGameSuiteIntent()
+
+    fun buildOemGuide(): OemGuideInfo {
+        val brand = "${Build.MANUFACTURER} ${Build.BRAND}".lowercase()
+        return when {
+            brand.contains("xiaomi") || brand.contains("redmi") || brand.contains("poco") -> OemGuideInfo(
+                manufacturerName = "Xiaomi / Redmi / POCO",
+                osSkin = "HyperOS / MIUI",
+                gameSuiteName = "Game Turbo",
+                tips = listOf(
+                    "Set Battery Saver -> 'No restrictions' for RoK Booster & your games.",
+                    "Display -> Refresh Rate -> Custom -> Max Hz and enable inside Game Turbo.",
+                    "Turn off Memory Extension if free physical RAM > 6 GB to reduce I/O stutter."
+                )
+            )
+            brand.contains("samsung") -> OemGuideInfo(
+                manufacturerName = "Samsung Galaxy",
+                osSkin = "One UI",
+                gameSuiteName = "Gaming Hub / Game Booster",
+                tips = listOf(
+                    "Open Game Booster -> Labs -> enable Alternate Game Performance Management.",
+                    "Set Motion Smoothness to Adaptive (120Hz) and disable Adaptive Battery throttling for games.",
+                    "Keep Thermal Guardian threshold around 41–42°C for long sessions."
+                )
+            )
+            brand.contains("oneplus") || brand.contains("oppo") || brand.contains("realme") -> OemGuideInfo(
+                manufacturerName = "OnePlus / OPPO / realme",
+                osSkin = "OxygenOS / ColorOS / realme UI",
+                gameSuiteName = "HyperBoost Games",
+                tips = listOf(
+                    "Launch games through HyperBoost / Games app and select Pro Gamer mode.",
+                    "Battery -> More Battery Settings -> enable High Performance Mode only when plugged off or cool.",
+                    "Allow background activity for RoK Booster so Auto Game Mode stays active."
+                )
+            )
+            brand.contains("vivo") || brand.contains("iqoo") -> OemGuideInfo(
+                manufacturerName = "vivo / iQOO",
+                osSkin = "Funtouch OS / OriginOS",
+                gameSuiteName = "Ultra Game Mode",
+                tips = listOf(
+                    "Enable Ultra Game Mode -> Esports Mode & 4D Vibration/Touch tuning.",
+                    "Set High Background Power Consumption allowed for RoK Booster."
+                )
+            )
+            brand.contains("google") -> OemGuideInfo(
+                manufacturerName = "Google Pixel",
+                osSkin = "Pixel UI (Android)",
+                gameSuiteName = "Game Dashboard",
+                tips = listOf(
+                    "Swipe from screen edge during games to open Pixel Game Dashboard Optimization.",
+                    "Disable Battery Saver & Adaptive Charging heat during active play."
+                )
+            )
+            else -> OemGuideInfo(
+                manufacturerName = Build.MANUFACTURER.ifBlank { "Android Device" },
+                osSkin = "Android ${Build.VERSION.RELEASE}",
+                gameSuiteName = "System Display & Battery",
+                tips = listOf(
+                    "Disable Battery Saver and set app battery optimization to Unrestricted.",
+                    "Lock Display Refresh Rate to the highest stable Hz your thermals allow."
+                )
+            )
+        }
     }
 }

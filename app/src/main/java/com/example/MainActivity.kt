@@ -25,16 +25,18 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Bolt
+import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.Games
 import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.MonitorHeart
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.material.icons.outlined.Wifi
+import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.Games
 import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.MonitorHeart
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationRail
@@ -60,6 +62,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -70,41 +73,47 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.ui.components.CyberBackgroundBox
-import com.example.ui.screens.BoosterScreen
 import com.example.ui.screens.GamesScreen
 import com.example.ui.screens.HomeScreen
-import com.example.ui.screens.MonitorScreen
+import com.example.ui.screens.NetworkScreen
+import com.example.ui.screens.PerformanceScreen
 import com.example.ui.screens.SettingsScreen
-import com.example.ui.theme.BurnishedBronze
-import com.example.ui.theme.ChampagneGold
+import com.example.ui.screens.ToolsScreen
+import com.example.ui.theme.CobaltBright
+import com.example.ui.theme.CyberCyan
+import com.example.ui.theme.ElectricBlue
+import com.example.ui.theme.ElectricPurple
 import com.example.ui.theme.GlassBorderBright
 import com.example.ui.theme.GlassBorderSoft
 import com.example.ui.theme.GlassSurfaceElevated
 import com.example.ui.theme.GlassSurfaceTint
-import com.example.ui.theme.PlatinumIvory
 import com.example.ui.theme.RoKBoosterTheme
+import com.example.ui.theme.VioletPulse
 import com.example.viewmodel.BoosterViewModel
 
 const val ROUTE_HOME = "home"
 const val ROUTE_GAMES = "games"
-const val ROUTE_BOOSTER = "booster"
-const val ROUTE_MONITOR = "monitor"
+const val ROUTE_PERFORMANCE = "performance"
+const val ROUTE_NETWORK = "network"
+const val ROUTE_TOOLS = "tools"
 const val ROUTE_SETTINGS = "settings"
 
 private data class NavDestinationItem(
     val route: String,
     val label: String,
+    val compactLabel: String,
     val selectedIcon: ImageVector,
     val unselectedIcon: ImageVector,
     val accentColor: Color
 )
 
 private val TopLevelDestinations = listOf(
-    NavDestinationItem(ROUTE_HOME, "Home", Icons.Rounded.Home, Icons.Outlined.Home, ChampagneGold),
-    NavDestinationItem(ROUTE_GAMES, "Games", Icons.Rounded.Games, Icons.Outlined.Games, PlatinumIvory),
-    NavDestinationItem(ROUTE_BOOSTER, "Booster", Icons.Rounded.Bolt, Icons.Outlined.Bolt, ChampagneGold),
-    NavDestinationItem(ROUTE_MONITOR, "Monitor", Icons.Rounded.MonitorHeart, Icons.Outlined.MonitorHeart, PlatinumIvory),
-    NavDestinationItem(ROUTE_SETTINGS, "Settings", Icons.Rounded.Settings, Icons.Outlined.Settings, BurnishedBronze)
+    NavDestinationItem(ROUTE_HOME, "Home", "Home", Icons.Rounded.Home, Icons.Outlined.Home, ElectricBlue),
+    NavDestinationItem(ROUTE_GAMES, "Games", "Games", Icons.Rounded.Games, Icons.Outlined.Games, VioletPulse),
+    NavDestinationItem(ROUTE_PERFORMANCE, "Performance", "Perf", Icons.Rounded.Speed, Icons.Outlined.Speed, CyberCyan),
+    NavDestinationItem(ROUTE_NETWORK, "Network", "Net", Icons.Rounded.Wifi, Icons.Outlined.Wifi, CobaltBright),
+    NavDestinationItem(ROUTE_TOOLS, "Tools", "Tools", Icons.Rounded.Build, Icons.Outlined.Build, ElectricPurple),
+    NavDestinationItem(ROUTE_SETTINGS, "Settings", "Setup", Icons.Rounded.Settings, Icons.Outlined.Settings, CobaltBright)
 )
 
 class MainActivity : ComponentActivity() {
@@ -155,6 +164,7 @@ fun RoKBoosterApp(
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val useNavRail = maxWidth >= 700.dp
+        val isCompactWidth = maxWidth < 430.dp
 
         CyberBackgroundBox {
             Scaffold(
@@ -168,27 +178,27 @@ fun RoKBoosterApp(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .navigationBarsPadding()
-                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Surface(
-                                shape = RoundedCornerShape(28.dp),
+                                shape = RoundedCornerShape(26.dp),
                                 color = GlassSurfaceElevated,
                                 border = BorderStroke(
                                     width = 0.9.dp,
                                     brush = Brush.linearGradient(
-                                        listOf(GlassBorderBright.copy(alpha = 0.55f), GlassBorderSoft)
+                                        listOf(GlassBorderBright.copy(alpha = 0.52f), GlassBorderSoft)
                                     )
                                 ),
                                 shadowElevation = 16.dp,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .widthIn(max = 540.dp)
+                                    .widthIn(max = 580.dp)
                             ) {
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 6.dp, vertical = 6.dp),
+                                        .padding(horizontal = 4.dp, vertical = 5.dp),
                                     horizontalArrangement = Arrangement.SpaceEvenly,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -200,23 +210,24 @@ fun RoKBoosterApp(
                                             modifier = Modifier
                                                 .weight(1f)
                                                 .minimumInteractiveComponentSize()
-                                                .clip(RoundedCornerShape(22.dp))
+                                                .clip(RoundedCornerShape(20.dp))
                                                 .background(
-                                                    if (selected) dest.accentColor.copy(alpha = 0.13f) else Color.Transparent
+                                                    if (selected) dest.accentColor.copy(alpha = 0.16f) else Color.Transparent
                                                 )
                                                 .clickable { navigateTo(dest.route) }
-                                                .padding(vertical = 7.dp, horizontal = 4.dp)
+                                                .padding(vertical = 6.dp, horizontal = 2.dp)
                                                 .testTag("nav_${dest.route}")
                                         ) {
                                             Icon(
                                                 imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
                                                 contentDescription = dest.label,
                                                 tint = if (selected) dest.accentColor else MaterialTheme.colorScheme.onSurfaceVariant,
-                                                modifier = Modifier.size(20.dp)
+                                                modifier = Modifier.size(19.dp)
                                             )
                                             Text(
-                                                text = dest.label,
+                                                text = if (isCompactWidth) dest.compactLabel else dest.label,
                                                 style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontSize = if (isCompactWidth) 10.sp else 11.sp,
                                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
                                                 ),
                                                 color = if (selected) dest.accentColor else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -255,7 +266,7 @@ fun RoKBoosterApp(
                                     colors = NavigationRailItemDefaults.colors(
                                         selectedIconColor = dest.accentColor,
                                         selectedTextColor = dest.accentColor,
-                                        indicatorColor = dest.accentColor.copy(alpha = 0.15f),
+                                        indicatorColor = dest.accentColor.copy(alpha = 0.16f),
                                         unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                         unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
                                     ),
@@ -268,8 +279,8 @@ fun RoKBoosterApp(
                     NavHost(
                         navController = navController,
                         startDestination = ROUTE_HOME,
-                        enterTransition = { fadeIn(animationSpec = tween(220)) },
-                        exitTransition = { fadeOut(animationSpec = tween(180)) },
+                        enterTransition = { fadeIn(animationSpec = tween(200)) },
+                        exitTransition = { fadeOut(animationSpec = tween(160)) },
                         modifier = Modifier.weight(1f)
                     ) {
                         composable(ROUTE_HOME) {
@@ -279,18 +290,17 @@ fun RoKBoosterApp(
                                 onToggleGamingMode = { activity, enabled ->
                                     viewModel.toggleGamingMode(activity, enabled)
                                 },
-                                onLaunchRok = { activity ->
-                                    val rok = uiState.trackedGames.firstOrNull { it.isPrimaryRok }
-                                    if (rok != null) {
-                                        viewModel.boostAndLaunchGame(activity, rok)
-                                    } else {
-                                        viewModel.performOneClickBoost(activity)
-                                    }
+                                onSelectPowerProfile = { activity, profile ->
+                                    viewModel.selectPowerProfile(activity, profile)
                                 },
-                                onNavigateToBooster = { navigateTo(ROUTE_BOOSTER) },
-                                onNavigateToMonitor = { navigateTo(ROUTE_MONITOR) },
+                                onLaunchGame = { activity, game ->
+                                    viewModel.boostAndLaunchGame(activity, game)
+                                },
+                                onTrimAll = viewModel::trimAllBackgroundApps,
+                                onNavigateToPerformance = { navigateTo(ROUTE_PERFORMANCE) },
+                                onNavigateToNetwork = { navigateTo(ROUTE_NETWORK) },
+                                onNavigateToTools = { navigateTo(ROUTE_TOOLS) },
                                 onNavigateToGames = { navigateTo(ROUTE_GAMES) },
-                                onQuickCleanCache = viewModel::cleanSafeCache,
                                 onOpenBatterySettings = {
                                     viewModel.launchSystemIntent(viewModel.getBatterySaverIntent())
                                 }
@@ -304,38 +314,84 @@ fun RoKBoosterApp(
                                 onRemoveGame = viewModel::removeUserGame,
                                 onUpdateGameProfile = viewModel::updateGameProfile,
                                 onActivateBattleMode = viewModel::activateBattleMode,
-                                onOpenRokTuning = { navigateTo(ROUTE_BOOSTER) },
+                                onOpenPerformanceTuning = { navigateTo(ROUTE_PERFORMANCE) },
                                 onBoostAndLaunch = viewModel::boostAndLaunchGame
                             )
                         }
 
-                        composable(ROUTE_BOOSTER) {
-                            BoosterScreen(
+                        composable(ROUTE_PERFORMANCE) {
+                            PerformanceScreen(
                                 uiState = uiState,
-                                onSelectPlayMode = viewModel::selectRokPlayMode,
                                 onSelectTier = viewModel::updateCurrentRokTier,
+                                onSelectPowerProfile = viewModel::selectPowerProfile,
                                 onApplyRefreshRate = viewModel::applyRefreshRate,
+                                onApplyResolution = viewModel::applyResolutionMode,
+                                onApplyBrightness = viewModel::applyManualBrightness,
+                                onSelectThermalThreshold = viewModel::setThermalThreshold,
                                 onOpenDisplaySettings = {
                                     viewModel.launchSystemIntent(viewModel.getDisplaySettingsIntent())
                                 },
-                                onSelectBattlePreset = viewModel::selectBattlePreset,
-                                onActivateBattleMode = viewModel::activateBattleMode,
+                                onOpenBatterySettings = {
+                                    viewModel.launchSystemIntent(viewModel.getBatterySaverIntent())
+                                },
                                 onCloseBackgroundApp = viewModel::closeBackgroundApp,
+                                onTrimAllBackgroundApps = viewModel::trimAllBackgroundApps,
                                 onOpenAppDetails = { pkg ->
                                     viewModel.launchSystemIntent(viewModel.getAppDetailsIntent(pkg))
                                 },
                                 onOpenUsageAccess = {
                                     viewModel.launchSystemIntent(viewModel.getUsageAccessIntent())
                                 },
-                                onRefreshApps = viewModel::refreshBackgroundApps,
-                                onTrimAllBackgroundApps = viewModel::trimAllBackgroundApps,
-                                onCleanSafeCache = viewModel::cleanSafeCache,
-                                onRescanCache = viewModel::scanCache
+                                onRefreshApps = viewModel::refreshBackgroundApps
                             )
                         }
 
-                        composable(ROUTE_MONITOR) {
-                            MonitorScreen(uiState = uiState)
+                        composable(ROUTE_NETWORK) {
+                            NetworkScreen(
+                                uiState = uiState,
+                                onRefreshPing = viewModel::refreshPingOnce,
+                                onToggleWifiLowLatency = viewModel::setWifiLowLatencyOnBoost,
+                                onRunStabilityTest = viewModel::runNetworkStabilityTest,
+                                onRunSpeedTest = viewModel::runNetworkSpeedTest,
+                                onOpenDnsSettings = {
+                                    viewModel.launchSystemIntent(viewModel.getDnsSettingsIntent())
+                                },
+                                onOpenWifiSettings = {
+                                    viewModel.launchSystemIntent(viewModel.getWifiSettingsIntent())
+                                },
+                                onOpenDataUsageSettings = {
+                                    viewModel.launchSystemIntent(viewModel.getDataUsageIntent())
+                                }
+                            )
+                        }
+
+                        composable(ROUTE_TOOLS) {
+                            ToolsScreen(
+                                uiState = uiState,
+                                onBoostNow = { activity -> viewModel.performOneClickBoost(activity) },
+                                onTrimAll = viewModel::trimAllBackgroundApps,
+                                onToggleTimer = viewModel::toggleSessionTimer,
+                                onResetAndLogTimer = viewModel::resetAndLogSessionTimer,
+                                onToggleDndOnBoost = viewModel::setDndOnBoost,
+                                onOpenDndAccess = {
+                                    viewModel.launchSystemIntent(viewModel.getDndAccessIntent())
+                                },
+                                onOpenNotificationSettings = {
+                                    viewModel.launchSystemIntent(viewModel.getNotificationSettingsIntent())
+                                },
+                                onLaunchScreenRecorder = viewModel::launchScreenRecorder,
+                                onShowBanner = viewModel::showInfoBanner,
+                                onFpsBenchmarkComplete = viewModel::recordFpsBenchmark,
+                                onTouchBenchmarkRecorded = viewModel::recordTouchBenchmark,
+                                onCleanSafeCache = viewModel::cleanSafeCache,
+                                onRescanCache = viewModel::scanCache,
+                                onOpenAppDetails = { pkg ->
+                                    viewModel.launchSystemIntent(viewModel.getAppDetailsIntent(pkg))
+                                },
+                                onScanSafFolder = viewModel::scanSafFolder,
+                                onDeleteSafFile = viewModel::deleteSafFile,
+                                onClearHistory = viewModel::clearSessionHistory
+                            )
                         }
 
                         composable(ROUTE_SETTINGS) {
@@ -348,6 +404,7 @@ fun RoKBoosterApp(
                                 onToggleKeepScreenAwake = viewModel::setKeepScreenAwakeOnBoost,
                                 onToggleLockRotation = viewModel::setLockRotationOnBoost,
                                 onToggleRestoreOnExit = viewModel::setRestoreOnExit,
+                                onSelectThermalThreshold = viewModel::setThermalThreshold,
                                 onGrantUsageAccess = {
                                     viewModel.launchSystemIntent(viewModel.getUsageAccessIntent())
                                 },
@@ -357,8 +414,8 @@ fun RoKBoosterApp(
                                 onGrantWriteSettings = {
                                     viewModel.launchSystemIntent(viewModel.getWriteSettingsIntent())
                                 },
-                                onOpenXiaomiGameTurbo = {
-                                    viewModel.launchSystemIntent(viewModel.getXiaomiGameTurboIntent())
+                                onOpenOemGameSuite = {
+                                    viewModel.launchSystemIntent(viewModel.getOemGameSuiteIntent())
                                 },
                                 onOpenDisplaySettings = {
                                     viewModel.launchSystemIntent(viewModel.getDisplaySettingsIntent())

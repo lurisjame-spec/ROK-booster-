@@ -1,6 +1,6 @@
 {
   "name": "RoK Booster",
-  "description": "All-in-One Android Game Booster optimized for Rise of Kingdoms, Battle Mode, real-time FPS/thermal telemetry, refresh rate tuning, and auto game mode.",
+  "description": "All-in-One Android Game Booster Control Center: Smart Boost, CPU/RAM/GPU/FPS/Thermal telemetry, Graphics & Refresh Rate tuning, Network Ping/Speed/Stability diagnostics, Gaming Tools, Benchmarks, and Safe Storage Cleaner without Root.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

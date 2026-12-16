@@ -25,6 +25,12 @@
         <package android:name="com.lilithgame.roc.gp" />
         <package android:name="com.lilithgames.rok.offical.cn" />
         <package android:name="com.miui.securitycenter" />
+        <package android:name="com.miui.screenrecorder" />
+        <package android:name="com.samsung.android.game.gamehome" />
+        <package android:name="com.samsung.android.game.gametools" />
+        <package android:name="com.oplus.games" />
+        <package android:name="com.coloros.gamespace" />
+        <package android:name="com.vivo.gamecube" />
     </queries>
 
     <application

@@ -75,17 +75,19 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.ui.theme.AmberWarm
-import com.example.ui.theme.BurnishedBronze
-import com.example.ui.theme.ChampagneGold
-import com.example.ui.theme.ChampagneGoldDeep
+import com.example.ui.theme.CobaltBright
+import com.example.ui.theme.CyberCyan
+import com.example.ui.theme.ElectricBlue
+import com.example.ui.theme.ElectricPurple
 import com.example.ui.theme.EmeraldOptimal
 import com.example.ui.theme.GlassBorderBright
 import com.example.ui.theme.GlassBorderSoft
 import com.example.ui.theme.GlassSurfaceBottom
 import com.example.ui.theme.GlassSurfaceTint
 import com.example.ui.theme.GlassSurfaceTop
-import com.example.ui.theme.ImperialGold
-import com.example.ui.theme.PlatinumIvory
+import com.example.ui.theme.ObsidianSurface
+import com.example.ui.theme.TextPrimary
+import com.example.ui.theme.VioletPulse
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -101,43 +103,30 @@ fun CyberBackgroundBox(
             .fillMaxSize()
             .background(bgColor)
             .drawBehind {
-                // Warm Champagne Gold & Smoked Bronze velvet spotlight aura
+                // Disciplined AMOLED ambient corner washes (no excessive glow)
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            ChampagneGold.copy(alpha = 0.14f),
-                            BurnishedBronze.copy(alpha = 0.05f),
+                            ElectricBlue.copy(alpha = 0.09f),
                             Color.Transparent
                         ),
-                        center = Offset(size.width * 0.18f, size.height * 0.08f),
-                        radius = size.minDimension * 0.88f
+                        center = Offset(size.width * 0.14f, size.height * 0.08f),
+                        radius = size.minDimension * 0.85f
                     ),
-                    radius = size.minDimension * 0.88f,
-                    center = Offset(size.width * 0.18f, size.height * 0.08f)
+                    radius = size.minDimension * 0.85f,
+                    center = Offset(size.width * 0.14f, size.height * 0.08f)
                 )
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            ChampagneGoldDeep.copy(alpha = 0.13f),
+                            ElectricPurple.copy(alpha = 0.08f),
                             Color.Transparent
                         ),
-                        center = Offset(size.width * 0.88f, size.height * 0.42f),
-                        radius = size.minDimension * 0.74f
+                        center = Offset(size.width * 0.90f, size.height * 0.45f),
+                        radius = size.minDimension * 0.72f
                     ),
-                    radius = size.minDimension * 0.74f,
-                    center = Offset(size.width * 0.88f, size.height * 0.42f)
-                )
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            PlatinumIvory.copy(alpha = 0.05f),
-                            Color.Transparent
-                        ),
-                        center = Offset(size.width * 0.25f, size.height * 0.86f),
-                        radius = size.minDimension * 0.68f
-                    ),
-                    radius = size.minDimension * 0.68f,
-                    center = Offset(size.width * 0.25f, size.height * 0.86f)
+                    radius = size.minDimension * 0.72f,
+                    center = Offset(size.width * 0.90f, size.height * 0.45f)
                 )
             },
         content = content
@@ -151,23 +140,23 @@ fun TacticalCard(
     glowAccent: Color? = null,
     containerColor: Color = GlassSurfaceTint,
     shape: Shape = MaterialTheme.shapes.medium,
-    contentPadding: PaddingValues = PaddingValues(18.dp),
+    contentPadding: PaddingValues = PaddingValues(16.dp),
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val topRimColor = glowAccent?.copy(alpha = 0.52f) ?: GlassBorderBright.copy(alpha = 0.36f)
-    val midRimColor = glowAccent?.copy(alpha = 0.18f) ?: GlassBorderSoft
+    val topRimColor = glowAccent?.copy(alpha = 0.46f) ?: GlassBorderBright.copy(alpha = 0.30f)
+    val midRimColor = glowAccent?.copy(alpha = 0.16f) ?: GlassBorderSoft
 
     val borderBrush = Brush.linearGradient(
         colors = listOf(
             topRimColor,
             midRimColor,
-            borderColor.copy(alpha = 0.28f)
+            borderColor.copy(alpha = 0.25f)
         )
     )
 
-    val satinGlassBrush = Brush.verticalGradient(
+    val glassSheen = Brush.verticalGradient(
         colors = listOf(
-            GlassSurfaceTop.copy(alpha = 0.09f),
+            GlassSurfaceTop.copy(alpha = 0.07f),
             GlassSurfaceBottom.copy(alpha = 0.02f)
         )
     )
@@ -177,8 +166,8 @@ fun TacticalCard(
             .fillMaxWidth()
             .clip(shape)
             .background(containerColor)
-            .background(satinGlassBrush)
-            .border(BorderStroke(0.9.dp, borderBrush), shape)
+            .background(glassSheen)
+            .border(BorderStroke(0.85.dp, borderBrush), shape)
     ) {
         Column(
             modifier = Modifier
@@ -193,11 +182,11 @@ fun TacticalCard(
 fun GlassChipPill(
     text: String,
     selected: Boolean,
-    accentColor: Color = ChampagneGold,
+    accentColor: Color = ElectricBlue,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val shape = RoundedCornerShape(50)
+    val shape = RoundedCornerShape(12.dp)
     Surface(
         onClick = onClick,
         shape = shape,
@@ -213,10 +202,10 @@ fun GlassChipPill(
             style = MaterialTheme.typography.labelLarge.copy(
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
             ),
-            color = if (selected) accentColor else MaterialTheme.colorScheme.onSurfaceVariant,
+            color = if (selected) CobaltBright else MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp)
+            modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp)
         )
     }
 }
@@ -228,8 +217,8 @@ fun GlassBadge(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        shape = RoundedCornerShape(50),
-        color = accentColor.copy(alpha = 0.13f),
+        shape = RoundedCornerShape(8.dp),
+        color = accentColor.copy(alpha = 0.14f),
         border = BorderStroke(0.8.dp, accentColor.copy(alpha = 0.45f)),
         modifier = modifier
     ) {
@@ -239,7 +228,7 @@ fun GlassBadge(
             color = accentColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
         )
     }
 }
@@ -249,7 +238,7 @@ fun SectionHeader(
     title: String,
     subtitle: String? = null,
     icon: ImageVector? = null,
-    accentColor: Color = ChampagneGold,
+    accentColor: Color = ElectricBlue,
     trailing: @Composable (() -> Unit)? = null
 ) {
     Row(
@@ -263,10 +252,10 @@ fun SectionHeader(
         ) {
             if (icon != null) {
                 Surface(
-                    shape = CircleShape,
-                    color = accentColor.copy(alpha = 0.12f),
-                    border = BorderStroke(0.8.dp, accentColor.copy(alpha = 0.40f)),
-                    modifier = Modifier.size(38.dp)
+                    shape = RoundedCornerShape(10.dp),
+                    color = accentColor.copy(alpha = 0.14f),
+                    border = BorderStroke(0.8.dp, accentColor.copy(alpha = 0.42f)),
+                    modifier = Modifier.size(36.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
@@ -277,7 +266,7 @@ fun SectionHeader(
                         )
                     }
                 }
-                Spacer(modifier = Modifier.width(12.dp))
+                Spacer(modifier = Modifier.width(11.dp))
             }
             Column {
                 Text(
@@ -307,46 +296,37 @@ fun CyberBoostReactor(
     isBoosting: Boolean,
     isGamingModeActive: Boolean,
     ramUsagePercent: Int,
+    readinessScore: Int = 85,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val infiniteTransition = rememberInfiniteTransition(label = "luxury_chronograph")
-    val pulse by infiniteTransition.animateFloat(
-        initialValue = 0.85f,
-        targetValue = 1.0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1800, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "pulse"
-    )
-    val outerRotation by infiniteTransition.animateFloat(
+    val infiniteTransition = rememberInfiniteTransition(label = "control_core")
+    val sweepAngle by infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 360f,
         animationSpec = infiniteRepeatable(
-            animation = tween(if (isBoosting) 1100 else 9500, easing = LinearEasing)
+            animation = tween(if (isBoosting) 950 else 8000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
         ),
-        label = "outer_rot"
+        label = "core_sweep"
     )
-    val innerRotation by infiniteTransition.animateFloat(
-        initialValue = 360f,
-        targetValue = 0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(if (isBoosting) 1400 else 14000, easing = LinearEasing)
-        ),
-        label = "inner_rot"
+    val animatedReadiness by animateFloatAsState(
+        targetValue = (readinessScore / 100f).coerceIn(0f, 1f),
+        animationSpec = tween(600, easing = FastOutSlowInEasing),
+        label = "readiness_arc"
     )
 
-    val coreColor = when {
-        isBoosting -> ChampagneGold
+    val primaryAccent = when {
+        isBoosting -> CyberCyan
         isGamingModeActive -> EmeraldOptimal
-        else -> ChampagneGold
+        else -> ElectricBlue
     }
+    val secondaryAccent = if (isGamingModeActive) ElectricBlue else VioletPulse
 
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
-            .size(214.dp)
+            .size(196.dp)
             .clip(CircleShape)
             .clickable(enabled = !isBoosting, onClick = onClick)
             .testTag("one_click_boost_button")
@@ -355,107 +335,70 @@ fun CyberBoostReactor(
             val radius = size.minDimension / 2f
             val center = Offset(size.width / 2f, size.height / 2f)
 
-            // Warm subtle halo around chronograph bezel
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        coreColor.copy(alpha = 0.22f * pulse),
-                        BurnishedBronze.copy(alpha = 0.08f * pulse),
-                        Color.Transparent
-                    ),
-                    center = center,
-                    radius = radius
-                ),
-                radius = radius
-            )
-
-            // Outer mechanical watch bezel tick marks (60 precision indices)
-            val tickOuter = radius * 0.94f
-            for (i in 0 until 60) {
-                val angleRad = (i * 6.0 - 90.0) * PI / 180.0
-                val isMajor = i % 5 == 0
-                val tickInner = if (isMajor) radius * 0.86f else radius * 0.90f
-                val start = Offset(
-                    x = center.x + (cos(angleRad) * tickInner).toFloat(),
-                    y = center.y + (sin(angleRad) * tickInner).toFloat()
-                )
-                val end = Offset(
-                    x = center.x + (cos(angleRad) * tickOuter).toFloat(),
-                    y = center.y + (sin(angleRad) * tickOuter).toFloat()
-                )
+            // 24 segmented precision telemetry ticks
+            val totalSegments = 24
+            val activeSegments = (animatedReadiness * totalSegments).toInt().coerceIn(0, totalSegments)
+            val tickOuter = radius * 0.96f
+            val tickInner = radius * 0.86f
+            for (i in 0 until totalSegments) {
+                val angleDeg = -90.0 + (i * (360.0 / totalSegments))
+                val rad = angleDeg * PI / 180.0
+                val isLit = i < activeSegments
                 drawLine(
-                    color = if (isMajor) ChampagneGold.copy(alpha = 0.72f) else PlatinumIvory.copy(alpha = 0.22f),
-                    start = start,
-                    end = end,
-                    strokeWidth = if (isMajor) 1.8.dp.toPx() else 0.9.dp.toPx(),
+                    color = if (isLit) primaryAccent.copy(alpha = 0.85f) else GlassBorderSoft,
+                    start = Offset(
+                        center.x + (cos(rad) * tickInner).toFloat(),
+                        center.y + (sin(rad) * tickInner).toFloat()
+                    ),
+                    end = Offset(
+                        center.x + (cos(rad) * tickOuter).toFloat(),
+                        center.y + (sin(rad) * tickOuter).toFloat()
+                    ),
+                    strokeWidth = 2.6.dp.toPx(),
                     cap = StrokeCap.Round
                 )
             }
 
-            // Sweeping brushed Champagne Gold chronograph arc
+            // Inner calibrated dual-tone telemetry ring
             drawArc(
                 brush = Brush.sweepGradient(
                     listOf(
                         Color.Transparent,
-                        ChampagneGoldDeep.copy(alpha = 0.45f),
-                        ChampagneGold,
-                        PlatinumIvory.copy(alpha = 0.9f),
+                        primaryAccent,
+                        secondaryAccent,
                         Color.Transparent
                     )
                 ),
-                startAngle = outerRotation,
-                sweepAngle = 150f,
+                startAngle = sweepAngle,
+                sweepAngle = 140f,
                 useCenter = false,
-                topLeft = Offset(center.x - radius * 0.80f, center.y - radius * 0.80f),
-                size = Size(radius * 1.60f, radius * 1.60f),
-                style = Stroke(width = 2.6.dp.toPx(), cap = StrokeCap.Round)
-            )
-
-            // Counter-rotating inner hairline ring
-            drawArc(
-                brush = Brush.sweepGradient(
-                    listOf(
-                        Color.Transparent,
-                        BurnishedBronze.copy(alpha = 0.65f),
-                        ChampagneGold.copy(alpha = 0.75f),
-                        Color.Transparent
-                    )
-                ),
-                startAngle = innerRotation,
-                sweepAngle = 110f,
-                useCenter = false,
-                topLeft = Offset(center.x - radius * 0.72f, center.y - radius * 0.72f),
-                size = Size(radius * 1.44f, radius * 1.44f),
-                style = Stroke(width = 1.4.dp.toPx(), cap = StrokeCap.Round)
+                topLeft = Offset(center.x - radius * 0.77f, center.y - radius * 0.77f),
+                size = Size(radius * 1.54f, radius * 1.54f),
+                style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round)
             )
         }
 
-        // Recessed Smoked Onyx Satin Dial Crown
+        // Precision Control Core Button Surface
         Surface(
             shape = CircleShape,
-            color = GlassSurfaceTint,
+            color = ObsidianSurface,
             border = BorderStroke(
-                width = 1.4.dp,
+                width = 1.2.dp,
                 brush = Brush.linearGradient(
-                    listOf(
-                        ChampagneGold.copy(alpha = 0.85f),
-                        BurnishedBronze.copy(alpha = 0.45f),
-                        PlatinumIvory.copy(alpha = 0.35f)
-                    )
+                    listOf(primaryAccent.copy(alpha = 0.82f), secondaryAccent.copy(alpha = 0.65f))
                 )
             ),
-            shadowElevation = 14.dp,
-            modifier = Modifier.size(136.dp)
+            modifier = Modifier.size(134.dp)
         ) {
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .fillMaxSize()
                     .background(
-                        Brush.radialGradient(
+                        Brush.verticalGradient(
                             listOf(
-                                ChampagneGold.copy(alpha = 0.14f),
-                                GlassSurfaceTint.copy(alpha = 0.96f)
+                                primaryAccent.copy(alpha = 0.14f),
+                                ObsidianSurface
                             )
                         )
                     )
@@ -467,29 +410,28 @@ fun CyberBoostReactor(
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
-                        modifier = Modifier.padding(10.dp)
+                        modifier = Modifier.padding(8.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Bolt,
                             contentDescription = "Boost device",
-                            tint = if (active) EmeraldOptimal else ChampagneGold,
+                            tint = primaryAccent,
                             modifier = Modifier.size(28.dp)
-                        )
-                        Spacer(modifier = Modifier.height(3.dp))
-                        Text(
-                            text = when {
-                                boosting -> "TUNING"
-                                active -> "ACTIVE"
-                                else -> "ENGAGE"
-                            },
-                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                            color = PlatinumIvory
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
+                            text = when {
+                                boosting -> "BOOSTING"
+                                active -> "BOOSTED"
+                                else -> "BOOST"
+                            },
+                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                            color = TextPrimary
+                        )
+                        Text(
                             text = if (boosting) "OPTIMIZING" else "RAM $ramPct%",
                             style = MaterialTheme.typography.labelSmall,
-                            color = if (active) EmeraldOptimal else ChampagneGold
+                            color = primaryAccent
                         )
                     }
                 }
@@ -505,13 +447,13 @@ fun CircularTelemetryMeter(
     label: String,
     subText: String,
     accentColor: Color,
-    secondaryColor: Color = BurnishedBronze,
-    size: Dp = 88.dp,
+    secondaryColor: Color = VioletPulse,
+    size: Dp = 84.dp,
     modifier: Modifier = Modifier
 ) {
     val animatedProgress by animateFloatAsState(
         targetValue = progress.coerceIn(0f, 1f),
-        animationSpec = tween(durationMillis = 550, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = 500, easing = FastOutSlowInEasing),
         label = "meter_progress"
     )
 
@@ -524,7 +466,7 @@ fun CircularTelemetryMeter(
             modifier = Modifier.size(size)
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
-                val strokeWidth = 3.8.dp.toPx()
+                val strokeWidth = 4.dp.toPx()
                 val arcSize = Size(this.size.width - strokeWidth, this.size.height - strokeWidth)
                 val topLeft = Offset(strokeWidth / 2f, strokeWidth / 2f)
 
@@ -561,11 +503,12 @@ fun CircularTelemetryMeter(
                     text = subText,
                     style = MaterialTheme.typography.labelSmall,
                     color = accentColor,
-                    maxLines = 1
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(5.dp))
         Text(
             text = label,
             style = MaterialTheme.typography.labelLarge,
@@ -596,8 +539,8 @@ fun VitalMetricTile(
         )
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            modifier = Modifier.padding(13.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -621,7 +564,8 @@ fun VitalMetricTile(
                 text = value,
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = subValue,
@@ -650,11 +594,11 @@ fun AppPackageIcon(
     }
 
     Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = if (isPrimaryRok) ImperialGold.copy(alpha = 0.14f) else GlassSurfaceBottom.copy(alpha = 0.08f),
+        shape = RoundedCornerShape(12.dp),
+        color = if (isPrimaryRok) ElectricBlue.copy(alpha = 0.14f) else GlassSurfaceBottom.copy(alpha = 0.08f),
         border = BorderStroke(
             0.9.dp,
-            if (isPrimaryRok) ImperialGold.copy(alpha = 0.65f) else GlassBorderBright.copy(alpha = 0.30f)
+            if (isPrimaryRok) CobaltBright.copy(alpha = 0.65f) else GlassBorderBright.copy(alpha = 0.28f)
         ),
         modifier = modifier.size(size)
     ) {
@@ -666,13 +610,13 @@ fun AppPackageIcon(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(4.dp)
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(9.dp))
                 )
             } else {
                 Icon(
                     imageVector = if (isPrimaryRok) Icons.Rounded.Shield else Icons.Rounded.Games,
                     contentDescription = null,
-                    tint = if (isPrimaryRok) ImperialGold else PlatinumIvory,
+                    tint = if (isPrimaryRok) CobaltBright else TextPrimary,
                     modifier = Modifier.size(size * 0.52f)
                 )
             }
@@ -709,7 +653,7 @@ fun TelemetrySparklineChart(
         color = GlassSurfaceBottom.copy(alpha = 0.06f),
         border = BorderStroke(0.8.dp, GlassBorderSoft)
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
+        Column(modifier = Modifier.padding(13.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -730,11 +674,11 @@ fun TelemetrySparklineChart(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(64.dp)
+                    .height(60.dp)
             ) {
                 if (values.size < 2) {
                     Text(
-                        text = "Calibrating hardware sensors...",
+                        text = "Sampling telemetry...",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.align(Alignment.Center)
@@ -766,12 +710,12 @@ fun TelemetrySparklineChart(
                         drawPath(
                             path = fillPath,
                             brush = Brush.verticalGradient(
-                                listOf(lineColor.copy(alpha = 0.24f), Color.Transparent)
+                                listOf(lineColor.copy(alpha = 0.22f), Color.Transparent)
                             )
                         )
                         drawPath(
                             path = strokePath,
-                            brush = Brush.horizontalGradient(listOf(lineColor, ChampagneGold)),
+                            brush = Brush.horizontalGradient(listOf(lineColor, VioletPulse)),
                             style = Stroke(
                                 width = 2.dp.toPx(),
                                 cap = StrokeCap.Round,
@@ -799,8 +743,8 @@ fun TransparencyNoticeCard(
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.small,
-        color = ChampagneGold.copy(alpha = 0.06f),
-        border = BorderStroke(0.8.dp, ChampagneGold.copy(alpha = 0.28f))
+        color = ElectricBlue.copy(alpha = 0.08f),
+        border = BorderStroke(0.8.dp, ElectricBlue.copy(alpha = 0.30f))
     ) {
         Row(
             modifier = Modifier.padding(12.dp),
@@ -810,7 +754,7 @@ fun TransparencyNoticeCard(
             Icon(
                 imageVector = Icons.Outlined.Info,
                 contentDescription = null,
-                tint = ChampagneGold,
+                tint = CobaltBright,
                 modifier = Modifier
                     .padding(top = 2.dp)
                     .size(18.dp)
@@ -819,7 +763,7 @@ fun TransparencyNoticeCard(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleSmall,
-                    color = ChampagneGold
+                    color = CobaltBright
                 )
                 Text(
                     text = body,
@@ -876,7 +820,7 @@ fun PermissionStatusRow(
         } else {
             OutlinedButton(
                 onClick = onGrantClick,
-                shape = RoundedCornerShape(50),
+                shape = RoundedCornerShape(12.dp),
                 border = BorderStroke(0.9.dp, AmberWarm.copy(alpha = 0.7f)),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = AmberWarm),
                 modifier = Modifier.testTag(testTag)
